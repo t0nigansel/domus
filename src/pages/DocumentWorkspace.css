@@ -1,0 +1,59 @@
+.document-workspace { min-width: 0; }
+.property-files .card-header-row { flex-wrap: wrap; gap: var(--spacing-md); }
+
+.document-filter-toggle { flex-shrink: 0; }
+.document-filter-toggle button { display: inline-flex; align-items: center; gap: var(--spacing-xs); }
+
+.document-date-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--spacing-md);
+    margin-bottom: var(--spacing-lg);
+}
+.document-date-filters label {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
+    flex: 0 1 220px;
+    min-width: 0;
+    font-size: 0.875rem;
+}
+.document-date-filters input,
+.document-date-filters select,
+.document-date-filters button { min-height: 44px; }
+
+/* Hochladen */
+.file-controls { flex-wrap: wrap; align-items: flex-end; }
+.file-controls .form-group { flex: 1 1 200px; min-width: 0; }
+.file-controls .edit-input,
+.file-controls .edit-select,
+.file-controls > button { min-height: 44px; }
+.file-status { margin-bottom: var(--spacing-md); font-size: 0.875rem; color: var(--color-text-muted); }
+.file-error { color: var(--color-danger); }
+
+.raw-file-list { border: 1px solid var(--color-border); padding: 16px; border-radius: var(--radius-lg); margin-bottom: 20px; }
+.raw-file-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; overflow-wrap: anywhere; }
+
+/* Aufgeklappte Dokumentzeile */
+.document-editor { display: flex; flex-direction: column; gap: var(--spacing-md); }
+.document-preview { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--spacing-md); }
+.document-thumbnail { max-width: 240px; max-height: 180px; object-fit: contain; border-radius: var(--radius-md); background-color: var(--color-bg-base); }
+.file-actions { display: flex; flex-wrap: wrap; gap: var(--spacing-sm); }
+.file-actions a { min-height: 44px; }
+.file-name-input { display: flex; align-items: center; gap: 6px; }
+.file-name-input input { flex: 1; min-width: 0; }
+.file-name-extension { color: var(--color-text-muted); font-family: ui-monospace, Consolas, monospace; }
+.file-checkboxes { flex-wrap: wrap; gap: var(--spacing-lg); }
+.file-checkbox { display: inline-flex; align-items: center; gap: var(--spacing-sm); min-height: 44px; font-size: 0.875rem; cursor: pointer; }
+.file-checkbox input { width: 18px; height: 18px; }
+
+/* Wohnungsdossier */
+.dossier-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 16px; }
+.dossier-form label { display: flex; flex-direction: column; gap: 8px; }
+.dossier-actions { grid-column: 1 / -1; display: flex; gap: var(--spacing-sm); align-items: center; flex-wrap: wrap; }
+
+@media (max-width: 600px) {
+    .raw-file-row { flex-wrap: wrap; }
+    .document-thumbnail { max-width: 100%; }
+}

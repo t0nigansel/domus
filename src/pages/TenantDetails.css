@@ -1,43 +1,3 @@
-.tenant-details-container {
-    padding: var(--spacing-lg);
-    max-width: 1000px;
-    margin: 0 auto;
-}
-
-.tenant-header-main {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-top: var(--spacing-lg);
-    margin-bottom: var(--spacing-xl);
-    padding-bottom: var(--spacing-lg);
-    border-bottom: 1px solid var(--color-border);
-}
-
-.profile-section {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-lg);
-}
-
-.profile-avatar-large {
-    width: 80px;
-    height: 80px;
-    background-color: var(--color-bg-surface);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-full);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--color-text-muted);
-}
-
-.tenant-name-large {
-    font-size: 1.75rem;
-    margin-bottom: var(--spacing-xs);
-    color: var(--color-text-main);
-}
-
 .tenant-grid {
     display: grid;
     grid-template-columns: 1fr 2fr;
@@ -112,7 +72,7 @@
 }
 
 .status-pd.paid {
-    color: #166534;
+    color: var(--color-success);
     font-weight: 500;
 }
 

@@ -26,7 +26,7 @@ export const useDocuments = () => {
     const addDocument = async (docData) => {
         try {
             const created = await documentService.create(docData);
-            setDocuments(prev => [...prev, created]);
+            setDocuments(prev => [...prev.filter(item => item.id !== created.id), created]);
             return created;
         } catch (err) {
             console.error('Failed to add document:', err);

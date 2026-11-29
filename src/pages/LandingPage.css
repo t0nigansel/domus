@@ -1,0 +1,44 @@
+.landing-page { width: min(100%, 1200px); margin: 0 auto; padding: 0 32px 56px; }
+.landing-nav { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 24px 0; border-bottom: 1px solid var(--color-border); }
+.landing-brand { display: inline-flex; align-items: center; gap: 12px; font-size: 1.5rem; font-weight: 700; color: var(--color-logo); }
+.landing-hero { display: grid; grid-template-columns: 1.1fr 1fr; align-items: center; gap: 64px; padding: 80px 0 64px; }
+.landing-eyebrow { color: var(--color-primary); font-size: .8rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 20px; }
+.landing-intro h1 { font-size: clamp(2.3rem, 4.5vw, 3.8rem); line-height: 1.08; letter-spacing: -.045em; margin-bottom: 24px; }
+.landing-intro h1 span { color: var(--color-text-muted); }
+.landing-lead { max-width: 32rem; font-size: 1.125rem; color: var(--color-text-muted); line-height: 1.7; }
+.landing-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; margin: 28px 0 16px; }
+.landing-text-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-text-main); text-decoration: underline; text-underline-offset: 4px; }
+.landing-note { max-width: 30rem; font-size: .8125rem; color: var(--color-text-muted); }
+.landing-preview { min-width: 0; padding: 28px; background: var(--color-bg-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
+.landing-preview-top { display: flex; justify-content: space-between; gap: 16px; font-size: .7rem; color: var(--color-text-muted); margin-bottom: 28px; letter-spacing: .06em; }
+.landing-preview h2 { font-size: 1.3rem; margin-bottom: 24px; }
+.landing-demo-house { display: flex; gap: 14px; align-items: center; padding: 18px 0; border-block: 1px solid var(--color-border); }
+.landing-demo-house svg, .landing-demo-file > svg { color: var(--color-primary); flex-shrink: 0; }
+.landing-demo-house span, .landing-demo-file span { display: block; font-size: .8rem; color: var(--color-text-muted); margin-top: 4px; }
+.landing-demo-unit { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 0 14px 38px; border-bottom: 1px solid var(--color-border); font-size: .875rem; }
+.landing-demo-status { font-size: .75rem; padding: 4px 8px; border-radius: var(--radius-sm); color: var(--color-primary); background: var(--color-primary-soft); }
+.landing-demo-file { display: flex; align-items: center; gap: 14px; margin-top: 22px; font-size: .875rem; }
+.landing-demo-file div { flex: 1; min-width: 0; }
+.landing-preview > p { margin-top: 24px; color: var(--color-text-muted); font-size: .7rem; }
+.landing-benefits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; padding: 36px 0 48px; border-bottom: 1px solid var(--color-border); }
+.landing-benefits svg { color: var(--color-primary); margin-bottom: 16px; }
+.landing-benefits h2 { font-size: 1.1rem; margin-bottom: 10px; }
+.landing-benefits p, .landing-start p:not(.landing-eyebrow), .landing-disclosure p { color: var(--color-text-muted); line-height: 1.7; }
+.landing-start { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; padding: 56px 0; scroll-margin-top: 24px; }
+.landing-start h2 { font-size: 1.65rem; margin-bottom: 18px; }
+.landing-start ol { list-style: none; counter-reset: start; }
+.landing-start li { counter-increment: start; display: flex; gap: 16px; align-items: center; padding: 16px 0; border-bottom: 1px solid var(--color-border); }
+.landing-start li::before { content: counter(start); color: var(--color-primary); font-weight: 600; }
+.landing-disclosure { padding: 28px; border-radius: var(--radius-lg); background: var(--color-bg-surface); border: 1px solid var(--color-border); }
+.landing-disclosure h2 { font-size: 1.125rem; margin-bottom: 12px; }
+.landing-disclosure a { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-primary); }
+.landing-page a:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 4px; }
+@media (max-width: 850px) { .landing-hero { gap: 32px; } .landing-start { gap: 32px; } }
+@media (max-width: 700px) {
+    .landing-page { padding-inline: 24px; }
+    .landing-hero { grid-template-columns: 1fr; padding: 44px 0 24px; gap: 32px; }
+    .landing-benefits, .landing-start { grid-template-columns: 1fr; gap: 28px; }
+    .landing-preview { padding: 22px; }
+    .landing-benefits { padding: 32px 0; }
+    .landing-start { padding: 36px 0; }
+}

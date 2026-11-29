@@ -1,23 +1,16 @@
-import { describe, it, expect, vi } from 'vitest';
+import { createElement } from 'react';
+import { act, renderHook } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { expect, it } from 'vitest';
 import { useQuickAction } from '../hooks/useQuickAction';
 
-// Mock dependencies if needed
-vi.mock('../../utils/api', () => ({
-  api: {
-    get: vi.fn(),
-    post: vi.fn(),
-    put: vi.fn(),
-    delete: vi.fn(),
-  }
-}));
-
-describe('useQuickAction', () => {
-  it('should be defined', () => {
-    expect(useQuickAction).toBeDefined();
-  });
-
-  it('should initialize correctly', () => {
-    // const { result } = renderHook(() => useQuickAction());
-    // expect(result.current).toBeDefined();
-  });
+it('opens an explicitly requested add form and keeps it closed after dismissal', () => {
+  const wrapper = ({ children }) => createElement(MemoryRouter, {
+    initialEntries: [{ pathname: '/costs', state: { openAdd: true } }],
+  }, children);
+  const { result, rerender } = renderHook(() => useQuickAction(), { wrapper });
+  expect(result.current[0]).toBe(true);
+  act(() => result.current[1](false));
+  rerender();
+  expect(result.current[0]).toBe(false);
 });

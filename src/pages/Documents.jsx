@@ -1,81 +1,84 @@
+import { useTranslation } from '../i18n';
 import React, { useState } from 'react';
-import { Search, Folder, File } from 'lucide-react';
-import FileCard from '../components/FileCard';
 import { useData } from '../context/DataContext';
-import { PageHeader, CollapsiblePanel } from '../components/common';
+import { PageHeader, CollapsiblePanel, ListToolbar } from '../components/common';
+import { SlidersHorizontal } from 'lucide-react';
 import { useQuickAction } from '../hooks/useQuickAction';
-import './Documents.css';
+import DocumentWorkspace from './DocumentWorkspace';
+import { DOCUMENT_CATEGORIES, documentInUploadRange } from '../domain/documents';
 
 const Documents = () => {
-    const { documents } = useData();
+    const { t } = useTranslation();
+    const { documents, properties } = useData();
     const [isAddingDocument, setIsAddingDocument] = useQuickAction();
     const [selectedCategory, setSelectedCategory] = useState('All');
     const [searchTerm, setSearchTerm] = useState('');
+    const [uploadedFrom, setUploadedFrom] = useState('');
+    const [uploadedTo, setUploadedTo] = useState('');
+    const [propertyId, setPropertyId] = useState('');
+    const [showFilters, setShowFilters] = useState(false);
+    const dateFilterActive = !!(uploadedFrom || uploadedTo);
+    const documentsInRange = documents.filter(document => (!propertyId || document.propertyId === propertyId) && documentInUploadRange(document, uploadedFrom, uploadedTo));
+    const filtersActive = dateFilterActive || !!propertyId || selectedCategory !== 'All' || !!searchTerm;
 
-    const categories = ['All', 'Leases', 'Invoices', 'Insurance', 'Misc'];
+    function resetFilters() {
+        setSearchTerm('');
+        setSelectedCategory('All');
+        setPropertyId('');
+        setUploadedFrom('');
+        setUploadedTo('');
+    }
 
-    const filteredDocs = documents.filter(doc => {
-        const matchCategory = selectedCategory === 'All' || doc.category === selectedCategory;
-        const matchSearch = doc.name.toLowerCase().includes(searchTerm.toLowerCase());
-        return matchCategory && matchSearch;
-    });
+    // Gleiche Zuordnung wie der Filter in DocumentWorkspace (d.category === Kategorie).
+    const categoryCounts = documentsInRange.reduce((counts, document) => {
+        counts[document.category] = (counts[document.category] || 0) + 1;
+        return counts;
+    }, { All: documentsInRange.length });
+    const filters = [['All', t('Alle'), documentsInRange.length], ...Object.entries(DOCUMENT_CATEGORIES).filter(([key]) => key === selectedCategory || categoryCounts[key]).map(([key, label]) => [key, t(label), categoryCounts[key] || 0])];
 
     return (
-        <div className="documents-container">
-            <PageHeader title="Documents" onAction={() => setIsAddingDocument(true)} />
+        <div className="page-container">
+            <PageHeader title={t("Documents")} actionLabel="Hochladen" onAction={() => setIsAddingDocument(true)} />
 
-            <CollapsiblePanel title="Upload Document" isOpen={isAddingDocument} onClose={() => setIsAddingDocument(false)}>
-                <div style={{ padding: '2rem', textAlign: 'center', border: '2px dashed var(--color-border)', borderRadius: 'var(--radius-md)' }}>
-                    <p className="text-muted">Document upload functionality coming soon.</p>
-                    <button className="btn-outline small" style={{ marginTop: '1rem' }} onClick={() => setIsAddingDocument(false)}>Close</button>
-                </div>
+            <CollapsiblePanel title={t("Upload Document")} isOpen={isAddingDocument} onClose={() => setIsAddingDocument(false)}>
+                <DocumentWorkspace showFiles={false} />
             </CollapsiblePanel>
 
-            <div className="documents-layout">
-                {/* Sidebar Filter */}
-                <aside className="docs-sidebar">
-                    <div className="search-wrapper">
-                        <Search size={18} className="search-icon" />
-                        <input
-                            type="text"
-                            placeholder="Search files..."
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                        />
-                    </div>
+            {documents.length > 0 && <><ListToolbar
+                search={{ value: searchTerm, onChange: setSearchTerm, placeholder: t("Search files...") }}
+                filters={filters}
+                filter={selectedCategory}
+                onFilter={setSelectedCategory}
+                filterLabel={t("Categories")}
+                actions={<div className="list-filters document-filter-toggle">
+                    <button type="button" className={showFilters || dateFilterActive || propertyId ? 'active' : ''} aria-expanded={showFilters} onClick={() => setShowFilters(open => !open)}>
+                        <SlidersHorizontal size={14} aria-hidden="true" />{t('Filter')}
+                    </button>
+                </div>}
+            />
 
-                    <nav className="category-nav">
-                        <p className="nav-label">Categories</p>
-                        {categories.map(cat => (
-                            <button
-                                key={cat}
-                                className={`category-btn ${selectedCategory === cat ? 'active' : ''}`}
-                                onClick={() => setSelectedCategory(cat)}
-                            >
-                                <Folder size={18} />
-                                <span>{cat}</span>
-                                {cat === 'All' && <span className="count">{documents.length}</span>}
-                            </button>
-                        ))}
-                    </nav>
-                </aside>
+            {showFilters && <div className="document-date-filters" role="group" aria-label={t('Filter')}>
+                {properties.length > 0 && <label>
+                    {t('Property')}
+                    <select className="edit-select" value={propertyId} onChange={e => setPropertyId(e.target.value)}>
+                        <option value="">{t('Alle Wohnungen')}</option>
+                        {properties.map(property => <option key={property.id} value={property.id}>{property.name}</option>)}
+                    </select>
+                </label>}
+                <label>
+                    {t('Upload-Datum ab')}
+                    <input className="edit-input" type="date" value={uploadedFrom} max={uploadedTo || undefined} onChange={e => setUploadedFrom(e.target.value)} />
+                </label>
+                <label>
+                    {t('Upload-Datum bis')}
+                    <input className="edit-input" type="date" value={uploadedTo} min={uploadedFrom || undefined} onChange={e => setUploadedTo(e.target.value)} />
+                </label>
+                {dateFilterActive && <button type="button" className="btn-outline" onClick={() => { setUploadedFrom(''); setUploadedTo(''); }}>{t('Zeitraum zurücksetzen')}</button>}
+            </div>}
+            </>}
 
-                {/* Main Grid */}
-                <main className="docs-grid-area">
-                    {filteredDocs.length > 0 ? (
-                        <div className="files-grid">
-                            {filteredDocs.map(doc => (
-                                <FileCard key={doc.id} file={doc} />
-                            ))}
-                        </div>
-                    ) : (
-                        <div className="empty-docs">
-                            <File size={48} className="text-muted" />
-                            <p>No documents found.</p>
-                        </div>
-                    )}
-                </main>
-            </div>
+            <DocumentWorkspace showControls={false} propertyId={propertyId} categoryFilter={selectedCategory} searchTerm={searchTerm} uploadedFrom={uploadedFrom} uploadedTo={uploadedTo}
+                onResetFilters={filtersActive ? resetFilters : undefined} />
         </div>
     );
 };

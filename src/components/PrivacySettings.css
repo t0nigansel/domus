@@ -1,0 +1,9 @@
+.privacy-settings > section + section { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--color-border); }
+.privacy-contract { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 65vh; overflow-y: auto; padding: 1rem; line-height: 1.65; }
+.privacy-settings details { margin: 1rem 0; }
+.privacy-settings summary { cursor: pointer; padding: .75rem 0; }
+.privacy-settings .assistant-actions { flex-wrap: wrap; }
+.privacy-settings h4 { margin: 1rem 0; }
+.privacy-banner { margin: 1rem 2rem; }
+.privacy-template .assistant-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 700px) { .privacy-template .assistant-grid { grid-template-columns: minmax(0, 1fr); } }

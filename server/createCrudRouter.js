@@ -1,85 +1,35 @@
-import express from 'express';
+﻿import express from 'express';
 import db from './db.js';
+import { changeEntity, readEntities } from './entityOperations.js';
+import { COST_RECURRENCES } from '../src/domain/costs.js';
+import { creationIntent, withLocalCreationReceipt } from './creationReceipts.js';
 
-export const createCrudRouter = (entityName) => {
+export const createCrudRouter = entityName => {
     const router = express.Router();
-
-    // GET all
-    router.get('/', (req, res) => {
-        const data = db.data[entityName] || [];
-        res.json(data);
-    });
-
-    // GET by ID
+    const requireJsonObject = (req, res, next) => {
+        if (!req.is('application/json')) return res.status(415).json({ error: 'Content-Type must be application/json' });
+        if (typeof req.body !== 'object' || req.body === null || Array.isArray(req.body)) return res.status(400).json({ error: 'Request body must be a JSON object' });
+        if (entityName === 'costs' && Object.hasOwn(req.body, 'recurrence') && !COST_RECURRENCES.includes(req.body.recurrence)) return res.status(400).json({ error: 'recurrence: invalid selection.' });
+        next();
+    };
+    router.get('/', (_req, res) => res.json(readEntities(db.data, entityName)));
     router.get('/:id', (req, res) => {
-        const data = db.data[entityName] || [];
-        const item = data.find(i => i.id === req.params.id);
-        if (item) {
-            res.json(item);
-        } else {
-            res.status(404).json({ error: 'Not found' });
-        }
+        const item = readEntities(db.data, entityName).find(item => item.id === req.params.id);
+        return item ? res.json(item) : res.status(404).json({ error: 'Not found' });
     });
-
-    // POST create
-    router.post('/', async (req, res) => {
-        const newItem = req.body;
-        // Simple ID generation if not provided
-        if (!newItem.id) {
-            newItem.id = Math.random().toString(36).substr(2, 9);
-        }
-
-        await db.update((data) => {
-            if (!data[entityName]) data[entityName] = [];
-            data[entityName].push(newItem);
+    async function mutate(req, res) {
+        const intent = creationIntent(req.method, `/${entityName}`, req.get('Idempotency-Key'), req.body);
+        let result;
+        await db.update(data => {
+            const draft = structuredClone(data);
+            result = withLocalCreationReceipt(draft, intent, () => changeEntity(draft, entityName, req.method, req.params.id || req.body?.id, req.body));
+            Object.assign(data, draft);
         });
-
-        res.status(201).json(newItem);
-    });
-
-    // PUT update
-    router.put('/:id', async (req, res) => {
-        const { id } = req.params;
-        const updates = req.body;
-        let updatedItem = null;
-
-        await db.update((data) => {
-            if (!data[entityName]) return;
-            const index = data[entityName].findIndex(i => i.id === id);
-            if (index !== -1) {
-                // Merge updates
-                data[entityName][index] = { ...data[entityName][index], ...updates };
-                updatedItem = data[entityName][index];
-            }
-        });
-
-        if (updatedItem) {
-            res.json(updatedItem);
-        } else {
-            res.status(404).json({ error: 'Not found' });
-        }
-    });
-
-    // DELETE 
-    router.delete('/:id', async (req, res) => {
-        const { id } = req.params;
-        let deleted = false;
-
-        await db.update((data) => {
-            if (!data[entityName]) return;
-            const index = data[entityName].findIndex(i => i.id === id);
-            if (index !== -1) {
-                data[entityName].splice(index, 1);
-                deleted = true;
-            }
-        });
-
-        if (deleted) {
-            res.json({ success: true });
-        } else {
-            res.status(404).json({ error: 'Not found' });
-        }
-    });
-
+        res.status(req.method === 'POST' ? 201 : 200).json(result);
+    }
+    router.post('/', requireJsonObject, mutate);
+    router.put('/:id', requireJsonObject, mutate);
+    router.delete('/:id', mutate);
+    router.use((error, _req, res, _next) => res.status(error.status || 500).json({ error: error.message }));
     return router;
 };
