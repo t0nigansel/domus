@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { withAccountTransaction } from './database.js';
+import { assertAccountLimits, assertWriteRate } from './limits.js';
 
 export const entities = ['properties', 'tenants', 'documents', 'rentals', 'leases', 'issues', 'costs', 'contacts'];
 const cents = value => value == null || value === '' ? null : Math.round(Number(value) * 100);
@@ -40,14 +41,19 @@ export async function ensureAccount(client, user) {
     });
 }
 
-export async function loadData(client, accountId) {
+export async function loadData(client, accountId, selectedEntities = [...entities, 'documentFiles']) {
+    if (selectedEntities.some(name => !entities.includes(name) && name !== 'documentFiles')) throw new TypeError('Unknown account data selection');
     const data = emptyData();
     // The account predicate complements RLS and makes the intended scope explicit.
-    const queries = entities.map(name => `SELECT '${name}' AS entity, data, created_at, id FROM ${name} WHERE account_id = $1`);
-    const result = await client.query(`SELECT entity, data FROM (${queries.join(' UNION ALL ')}) records ORDER BY created_at, id`, [accountId]);
-    for (const row of result.rows) data[row.entity].push(row.data);
-    const files = await client.query('SELECT id, data FROM document_files WHERE account_id = $1', [accountId]);
-    data.documentFiles = Object.fromEntries(files.rows.map(row => [row.id, row.data]));
+    const queries = selectedEntities.filter(name => entities.includes(name)).map(name => `SELECT '${name}' AS entity, data, created_at, id FROM ${name} WHERE account_id = $1`);
+    if (queries.length) {
+        const result = await client.query(`SELECT entity, data FROM (${queries.join(' UNION ALL ')}) records ORDER BY created_at, id`, [accountId]);
+        for (const row of result.rows) data[row.entity].push(row.data);
+    }
+    if (selectedEntities.includes('documentFiles')) {
+        const files = await client.query('SELECT id, data FROM document_files WHERE account_id = $1', [accountId]);
+        data.documentFiles = Object.fromEntries(files.rows.map(row => [row.id, row.data]));
+    }
     return data;
 }
 
@@ -80,17 +86,19 @@ export async function saveData(client, accountId, before, after) {
     }
 }
 
-export async function accountAction(client, account, userId, action, audit) {
+export async function accountAction(client, account, userId, action, audit, readEntities) {
     return withAccountTransaction(client, account.id, async () => {
         // ponytail: serialize writes within one account while existing rental rules operate on a snapshot.
         // Row-level operation-specific locking can replace this if pilot throughput requires it.
         if (audit) await client.query('SELECT id FROM domus_accounts WHERE id = $1 FOR UPDATE', [account.id]);
+        if (audit) await assertWriteRate(client, account.id);
         const membership = await client.query('SELECT role FROM member WHERE "organizationId" = $1 AND "userId" = $2', [account.id, userId]);
         if (!membership.rows.length) throw Object.assign(new Error('Kein Zugriff auf dieses Konto.'), { status: 403 });
-        const data = await loadData(client, account.id);
-        const before = structuredClone(data);
+        const data = await loadData(client, account.id, audit ? undefined : readEntities);
+        const before = audit ? structuredClone(data) : null;
         const result = await action(data);
         if (audit) {
+            assertAccountLimits(before, data);
             await saveData(client, account.id, before, data);
             await client.query('INSERT INTO audit_log (account_id, id, user_id, action, entity) VALUES ($1, $2, $3, $4, $5)', [account.id, randomUUID(), userId, audit.action, audit.entity]);
         }

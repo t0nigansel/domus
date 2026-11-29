@@ -4,7 +4,8 @@ import { Outlet, Link, useLocation } from 'react-router-dom';
 import { LayoutDashboard, Building, FileText, Coins, AlertCircle, BookUser } from 'lucide-react';
 import AccountMenu from '../components/AccountMenu';
 import GlobalSearch from '../components/GlobalSearch';
-import ZuloniLogo from '../components/ZuloniLogo';
+import DomusLogo from '../components/DomusLogo';
+import { PrivacyGate } from '../components/PrivacySettings';
 import './MainLayout.css';
 
 const MainLayout = () => {
@@ -24,8 +25,8 @@ const MainLayout = () => {
         <div className="layout">
             <aside className="sidebar">
                 <div className="sidebar-header">
-                    <ZuloniLogo size={32} className="sidebar-logo" />
-                    <span className="logo-text">Zuloni</span>
+                    <DomusLogo size={32} className="sidebar-logo" />
+                    <span className="logo-text">Domus</span>
                 </div>
                 <GlobalSearch />
                 <nav className="sidebar-nav">
@@ -54,7 +55,7 @@ const MainLayout = () => {
                 </div>
             </aside>
             <main className="main-content">
-                <Outlet />
+                <PrivacyGate><Outlet /></PrivacyGate>
             </main>
         </div>
     );

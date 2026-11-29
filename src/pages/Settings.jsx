@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useTranslation, setLanguage as applyLanguage } from "../i18n";
 import { useTheme } from "../context/ThemeContext";
 import { useCloudAuth } from "../context/CloudAuthContext";
@@ -6,6 +6,8 @@ import { useAssistant } from "../hooks/useAssistant";
 import { api } from "../utils/api";
 import { fileService } from "../db/services/fileService";
 import { McpConnections } from './McpAccess';
+import { PageHeader } from '../components/common';
+import PrivacySettings from '../components/PrivacySettings';
 import {
   AssistantField as Field,
   JobStatus,
@@ -19,10 +21,11 @@ export default function Settings() {
   const history = useAssistant("/jobs", !!auth);
   const [message, setMessage] = useState(""),
     [job, setJob] = useState("");
+  const logoInput = useRef(null);
   if (auth && !state.data)
     return (
       <div className="page-container assistant-page">
-        <h1>{t("Einstellungen")}</h1>
+        <PageHeader title="Einstellungen" />
         {state.error ? <p role="alert">{state.error}</p> : <p>{t("Lädt …")}</p>}
       </div>
     );
@@ -33,123 +36,140 @@ export default function Settings() {
     provider: "",
   };
   const change = (key, next) => state.setData({ ...value, [key]: next });
+  const preference = (key, next) => {
+    if (key === "appearance") setAppearance(next);
+    else setLanguage(next);
+    if (!auth) return;
+    const updated = { ...value, [key]: next };
+    state.setData(updated);
+    state.run(() => api.put("/settings", updated));
+  };
   const sender = (key, next) =>
     change("sender", { ...value.sender, [key]: next });
   return (
     <div className="page-container assistant-page">
-      <h1>{t("Einstellungen")}</h1>
+      <PageHeader title="Einstellungen" />
       {state.error && (
         <p role="alert" className="assistant-error">
           {state.error}
         </p>
       )}
       {message && <p role="status">{message}</p>}
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          state.run(async () => {
-            if (auth) await api.put("/settings", value);
-            setAppearance(value.appearance);
-            setLanguage(value.language);
-            setMessage(t("Einstellungen gespeichert."));
-          });
-        }}
-      >
-        <section className="assistant-card">
-          <h2>{t("Darstellung und Sprache")}</h2>
-          <div className="assistant-grid">
-            <label className="assistant-field">
-              {t("Darstellung")}
-              <select
-                value={value.appearance}
-                onChange={(event) => change("appearance", event.target.value)}
-              >
-                {[
-                  ["system", "System"],
-                  ["light", "Hell"],
-                  ["dark", "Dunkel"],
-                ].map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {t(label)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="assistant-field">
-              {t("Sprache")}
-              <select
-                value={value.language}
-                onChange={(event) => change("language", event.target.value)}
-              >
-                <option value="de">Deutsch</option>
-                <option value="en">English</option>
-              </select>
-            </label>
-          </div>
-        </section>
-        {auth && (
-          <section className="assistant-card">
-            <h2>{t("Absender für Dokumente")}</h2>
-            <div className="assistant-grid">
+      <section className="assistant-card">
+        <h2>{t("Darstellung und Sprache")}</h2>
+        <div className="assistant-grid">
+          <label className="assistant-field">
+            {t("Darstellung")}
+            <select
+              value={value.appearance}
+              onChange={(event) => preference("appearance", event.target.value)}
+            >
               {[
-                ["name", "Name / Firma"],
-                ["address", "Anschrift"],
-                ["email", "E-Mail-Adresse"],
-                ["phone", "Telefon"],
+                ["system", "System"],
+                ["light", "Hell"],
+                ["dark", "Dunkel"],
               ].map(([key, label]) => (
-                <Field
-                  key={key}
-                  label={label}
-                  multiline={key === "address"}
-                  value={value.sender?.[key] || ""}
-                  onChange={(next) => sender(key, next)}
-                />
+                <option key={key} value={key}>
+                  {t(label)}
+                </option>
               ))}
-            </div>
-            <label className="assistant-field">
-              {t("Logo (PNG, JPG oder WebP, bis 1 MB)")}
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                onChange={(event) => {
-                  const file = event.target.files[0];
-                  event.target.value = "";
-                  if (file)
-                    state.run(async () => {
-                      if (file.size > 1024 * 1024)
-                        throw new Error(
-                          t("Das Logo darf höchstens 1 MB groß sein."),
-                        );
-                      const result = await fileService.upload(file, {
-                        category: "Photos",
-                      });
-                      sender("logoId", result.document.id);
-                    });
-                }}
+            </select>
+          </label>
+          <label className="assistant-field">
+            {t("Sprache")}
+            <select
+              value={value.language}
+              onChange={(event) => preference("language", event.target.value)}
+            >
+              <option value="de">Deutsch</option>
+              <option value="en">English</option>
+            </select>
+          </label>
+        </div>
+      </section>
+      {auth && (
+        <form
+          className="assistant-card"
+          onSubmit={(event) => {
+            event.preventDefault();
+            state.run(async () => {
+              await api.put("/settings", value);
+              setMessage(t("Einstellungen gespeichert."));
+            });
+          }}
+        >
+          <h2>{t("Absender für Dokumente")}</h2>
+          <div className="assistant-grid">
+            {[
+              ["name", "Name / Firma"],
+              ["address", "Anschrift"],
+              ["email", "E-Mail-Adresse"],
+              ["phone", "Telefon"],
+            ].map(([key, label]) => (
+              <Field
+                key={key}
+                label={label}
+                multiline={key === "address"}
+                value={value.sender?.[key] || ""}
+                onChange={(next) => sender(key, next)}
               />
-            </label>
+            ))}
+          </div>
+          <div className="assistant-actions settings-logo">
+            <input
+              ref={logoInput}
+              type="file"
+              hidden
+              accept="image/png,image/jpeg,image/webp"
+              onChange={(event) => {
+                const file = event.target.files[0];
+                event.target.value = "";
+                if (file)
+                  state.run(async () => {
+                    if (file.size > 1024 * 1024)
+                      throw new Error(
+                        t("Das Logo darf höchstens 1 MB groß sein."),
+                      );
+                    const result = await fileService.upload(file, {
+                      category: "Photos",
+                    });
+                    sender("logoId", result.document.id);
+                  });
+              }}
+            />
             {value.sender?.logoId && (
-              <div className="assistant-actions">
-                <img
-                  src={fileService.url(value.sender.logoId, true)}
-                  alt={t("Logo")}
-                  style={{ maxWidth: 150, maxHeight: 80 }}
-                />
-                <button
-                  type="button"
-                  className="btn-outline"
-                  onClick={() => sender("logoId", "")}
-                >
-                  {t("Logo entfernen")}
-                </button>
-              </div>
+              <img
+                src={fileService.url(value.sender.logoId, true)}
+                alt={t("Logo")}
+                className="settings-logo-preview"
+              />
             )}
-          </section>
-        )}
-        <button className="btn-primary" disabled={state.busy}>
-          {t("Einstellungen speichern")}
-        </button>
-      </form>
+            <button
+              type="button"
+              className="btn-outline"
+              disabled={state.busy}
+              onClick={() => logoInput.current?.click()}
+            >
+              {t("Logo hochladen")}
+            </button>
+            {value.sender?.logoId && (
+              <button
+                type="button"
+                className="btn-text"
+                onClick={() => sender("logoId", "")}
+              >
+                {t("Logo entfernen")}
+              </button>
+            )}
+          </div>
+          <p className="text-muted">{t("PNG, JPG oder WebP, bis 1 MB")}</p>
+          <div className="form-actions">
+            <button className="btn-primary" disabled={state.busy}>
+              {t("Speichern")}
+            </button>
+          </div>
+        </form>
+      )}
       {auth ? (
         <>
           <Connections
@@ -164,12 +184,13 @@ export default function Settings() {
             }
           />
           <Security />
+          <PrivacySettings />
           <McpConnections />
           <section className="assistant-card">
             <h2>{t("Daten und Konto")}</h2>
             <p>
               {t(
-                "Exportiere alle Verwaltungsdaten und Originaldateien als ZIP. Zugangsschlüssel und Passwörter sind nicht enthalten.",
+                "Alle Daten und Dateien als ZIP, ohne Passwörter und Schlüssel.",
               )}
             </p>
             <button
@@ -187,7 +208,7 @@ export default function Settings() {
                 )
               }
             >
-              {t("Alle Daten exportieren")}
+              {t("Daten exportieren")}
             </button>
             {job && <JobStatus key={job} id={job} />}
             {(history.data || [])
@@ -231,7 +252,7 @@ function Connections({ simulation, selected, onSelect }) {
       )}
       <p>
         {t(
-          "Dein API-Schlüssel wird verschlüsselt gespeichert. Die API-Nutzung wird von deinem Anbieter abgerechnet. Vor jedem Auftrag siehst du, welche Unterlagen verarbeitet werden.",
+          "Dein Schlüssel wird verschlüsselt gespeichert; die Nutzung rechnet dein Anbieter ab.",
         )}
       </p>
       {state.error && (
@@ -280,7 +301,7 @@ function Connections({ simulation, selected, onSelect }) {
               {t(
                 selected === connection.provider
                   ? "Ausgewählt"
-                  : "Für Assistenten verwenden",
+                  : "Verwenden",
               )}
             </button>
             <button
@@ -366,7 +387,7 @@ function Connections({ simulation, selected, onSelect }) {
         </div>
         <div className="assistant-actions">
           <button className="btn-primary" disabled={state.busy}>
-            {t("Verbindung speichern / ersetzen")}
+            {t("Speichern")}
           </button>
           <button
             type="button"
@@ -385,7 +406,7 @@ function Connections({ simulation, selected, onSelect }) {
               )
             }
           >
-            {t("Verfügbare Modelle laden")}
+            {t("Modelle laden")}
           </button>
         </div>
       </form>
@@ -443,7 +464,7 @@ function Security() {
           value={password}
           onChange={setPassword}
         />
-        <button className="btn-outline" disabled={!current || state.busy}>
+        <button className="btn-secondary" disabled={!current || state.busy}>
           {t("Passwort ändern")}
         </button>
       </form>
@@ -472,7 +493,7 @@ function Security() {
           value={email}
           onChange={setEmail}
         />
-        <button className="btn-outline" disabled={!current || state.busy}>
+        <button className="btn-secondary" disabled={!current || state.busy}>
           {t("E-Mail-Adresse ändern")}
         </button>
       </form>
@@ -491,7 +512,7 @@ function DeleteAccount() {
       <h2>{t("Konto endgültig löschen")}</h2>
       <p>
         {t(
-          "Alle Immobilien, Mieterdaten, Unterlagen und LLM-Schlüssel werden gelöscht. Lade vorher bei Bedarf deinen vollständigen Export herunter. Diese Aktion kann nicht rückgängig gemacht werden.",
+          "Löscht alle Daten unwiderruflich. Exportiere sie vorher bei Bedarf.",
         )}
       </p>
       {state.error && (
@@ -500,8 +521,8 @@ function DeleteAccount() {
         </p>
       )}
       {!opened ? (
-        <button className="btn-outline" onClick={() => setOpened(true)}>
-          {t("Kontolöschung vorbereiten")}
+        <button className="btn-danger" onClick={() => setOpened(true)}>
+          {t("Konto löschen …")}
         </button>
       ) : job ? (
         <>
@@ -543,10 +564,10 @@ function DeleteAccount() {
           />
           <div className="assistant-actions">
             <button
-              className="btn-primary"
+              className="btn-danger"
               disabled={state.busy || confirmation !== "KONTO LÖSCHEN"}
             >
-              {t("Alle Daten endgültig löschen")}
+              {t("Konto endgültig löschen")}
             </button>
             <button
               type="button"

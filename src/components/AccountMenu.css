@@ -54,6 +54,7 @@
 .account-menu-error { padding: 8px 10px; color: var(--color-danger); font-size: .85rem; }
 .account-menu-trigger:focus-visible, .account-menu-panel select:focus-visible, .account-menu-panel button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
 @media (max-width: 700px) {
-    .account-menu { max-width: 320px; }
-    .account-menu-panel { top: calc(100% + 8px); bottom: auto; width: 100%; }
+    .account-menu-trigger { min-height: 44px; min-width: 44px; padding: 4px; justify-content: center; }
+    .account-menu-label, .account-menu-chevron { display: none; }
+    .account-menu-panel { top: calc(100% + 8px); bottom: auto; left: auto; right: 0; width: min(280px, calc(100vw - 24px)); }
 }

@@ -1,46 +1,31 @@
 import { useTranslation } from '../i18n';
 import React from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ArrowLeft, User, Phone, Mail, Home, Calendar, Clock } from 'lucide-react';
+import { Phone, Mail, Home, Calendar, Clock } from 'lucide-react';
 import { useData } from '../context/DataContext';
+import { PageHeader } from '../components/common';
+import { formatDate, formatCurrency } from '../utils/format';
 import './TenantDetails.css';
 
 const TenantDetails = () => {
     const { t } = useTranslation();
     const { id } = useParams();
-    const { tenants } = useData();
+    const { tenants, properties = [] } = useData();
     const tenant = tenants.find(tenant => tenant.id === id);
 
     if (!tenant) {
         return (
-            <div className="tenant-not-found">
+            <div className="page-container tenant-not-found">
                 <h2>{t("Tenant Not Found")}</h2>
-                <Link to="/contacts?filter=tenants" className="btn-primary">{t("Back to Tenants")}</Link>
+                <Link to="/contacts?filter=tenants" className="btn-primary">{t("Zu den Kontakten")}</Link>
             </div>
         );
     }
 
     return (
-        <div className="tenant-details-container">
-            <Link to="/contacts?filter=tenants" className="back-link">
-                <ArrowLeft size={20} />
-                <span>{t("Back to Tenants")}</span>
-            </Link>
+        <div className="page-container tenant-details-container">
+            <PageHeader title={tenant.name} backTo="/contacts?filter=tenants" backLabel="Zu den Kontakten" description={tenant.status} />
 
-            <header className="tenant-header-main">
-                <div className="profile-section">
-                    <div className="profile-avatar-large">
-                        <User size={40} />
-                    </div>
-                    <div>
-                        <h1 className="tenant-name-large">{tenant.name}</h1>
-                        <span className={`status-badge-small ${tenant.status.toLowerCase()}`}>
-                            {t(tenant.status)}
-                        </span>
-                    </div>
-                </div>
-                <button className="btn-outline">{t("Edit Profile")}</button>
-            </header>
 
             <div className="tenant-grid">
                 {/* Contact & Lease Info */}
@@ -50,12 +35,12 @@ const TenantDetails = () => {
                         <div className="info-list">
                             <div className="info-row-detail">
                                 <Mail size={18} className="text-muted" />
-                                <span>{tenant.email}</span>
+                                <span>{tenant.email || t('Noch nicht erfasst')}</span>
                             </div>
-                            <div className="info-row-detail">
+                            {tenant.phone && <div className="info-row-detail">
                                 <Phone size={18} className="text-muted" />
                                 <span>{tenant.phone}</span>
-                            </div>
+                            </div>}
                         </div>
                     </section>
 
@@ -65,13 +50,13 @@ const TenantDetails = () => {
                         <div className="info-list">
                             <div className="info-row-detail">
                                 <Home size={18} className="text-muted" />
-                                <Link to={`/properties/${tenant.propertyId}`} className="link-text">
-                                    {tenant.propertyName}
-                                </Link>
+                                {tenant.propertyId ? <Link to={`/properties/${tenant.propertyId}`} className="link-text">
+                                    {tenant.propertyName || properties.find(property => property.id === tenant.propertyId)?.name || t('Wohnung öffnen')}
+                                </Link> : <span>{t('Noch nicht zugeordnet')}</span>}
                             </div>
                             <div className="info-row-detail">
                                 <Calendar size={18} className="text-muted" />
-                                <span>{tenant.leaseStart} — {tenant.leaseEnd}</span>
+                                <span>{tenant.leaseStart ? formatDate(tenant.leaseStart) : t('Noch nicht erfasst')} – {tenant.leaseEnd ? formatDate(tenant.leaseEnd) : t('unbefristet')}</span>
                             </div>
                         </div>
                     </section>
@@ -80,11 +65,10 @@ const TenantDetails = () => {
                 {/* Payment History */}
                 <div className="right-col">
                     <section className="info-card">
-                        <div className="card-header-row">
+                        <div className="card-header-row section-heading">
                             <h3>{t("Payment History")}</h3>
-                            <button className="btn-text">{t("Log Payment")}</button>
                         </div>
-                        {tenant.paymentHistory.length > 0 ? (
+                        {tenant.paymentHistory?.length > 0 ? (
                             <table className="payments-table">
                                 <thead>
                                     <tr>
@@ -96,8 +80,8 @@ const TenantDetails = () => {
                                 <tbody>
                                     {tenant.paymentHistory.map(payment => (
                                         <tr key={payment.id}>
-                                            <td>{payment.date}</td>
-                                            <td>${payment.amount}</td>
+                                            <td>{formatDate(payment.date)}</td>
+                                            <td>{formatCurrency(payment.amount)}</td>
                                             <td>
                                                 <span className="status-pd paid">{t("Paid")}</span>
                                             </td>

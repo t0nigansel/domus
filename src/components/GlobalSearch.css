@@ -24,6 +24,19 @@
     font: inherit;
 }
 
+.global-search-toggle,
+.global-search-close {
+    display: none;
+}
+
+/* Our own close button replaces the browser's clear "×" on mobile. */
+@media (max-width: 700px) {
+    .global-search-field input::-webkit-search-cancel-button {
+        -webkit-appearance: none;
+        appearance: none;
+    }
+}
+
 .global-search-field:focus-within {
     border-color: var(--color-primary);
 }

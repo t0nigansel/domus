@@ -1,9 +1,60 @@
 import { PDFDocument } from "pdf-lib";
 import mammoth from "mammoth/mammoth.browser.js";
-import { unzipSync, Zip, ZipPassThrough, strToU8 } from "fflate";
+import { Inflate, Zip, ZipPassThrough, strToU8 } from "fflate";
 import puppeteer from "@cloudflare/puppeteer";
 import { rentalError } from "../../src/domain/rentals.js";
 import { ALLOCATION_KEYS } from "../../src/domain/utilityStatements.js";
+
+const MAX_DOCX_EXPANDED_BYTES = 8 * 1024 * 1024;
+const MAX_ZIP_ENTRIES = 1000;
+const INFLATE_SLICE = 4096;
+
+// The sizes declared in a ZIP are attacker-controlled, so they cannot bound decompression.
+// Walk the central directory (what mammoth/JSZip reads) and inflate every entry in small
+// slices, aborting as soon as the real output exceeds the limit.
+export function assertZipExpandedSize(bytes, maxBytes) {
+  const invalid = () => rentalError("Das Word-Dokument ist beschädigt oder wird nicht unterstützt.");
+  const tooLarge = () => rentalError("Das Word-Dokument ist entpackt zu groß.");
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let end = -1;
+  for (let offset = bytes.length - 22; offset >= Math.max(0, bytes.length - 22 - 0xffff); offset--) {
+    if (view.getUint32(offset, true) === 0x06054b50) { end = offset; break; }
+  }
+  if (end < 0) throw invalid();
+  const count = view.getUint16(end + 10, true);
+  let pointer = view.getUint32(end + 16, true);
+  if (count > MAX_ZIP_ENTRIES) throw tooLarge();
+  let total = 0;
+  for (let index = 0; index < count; index++) {
+    if (pointer + 46 > bytes.length || view.getUint32(pointer, true) !== 0x02014b50) throw invalid();
+    const method = view.getUint16(pointer + 10, true);
+    const compressed = view.getUint32(pointer + 20, true);
+    const local = view.getUint32(pointer + 42, true);
+    // ZIP64 markers would hide the real sizes and offsets; regular DOCX files never need them.
+    if (compressed === 0xffffffff || local === 0xffffffff) throw invalid();
+    pointer += 46 + view.getUint16(pointer + 28, true) + view.getUint16(pointer + 30, true) + view.getUint16(pointer + 32, true);
+    if (local + 30 > bytes.length || view.getUint32(local, true) !== 0x04034b50) throw invalid();
+    const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+    if (start + compressed > bytes.length) throw invalid();
+    const data = bytes.subarray(start, start + compressed);
+    if (method === 0) total += data.length;
+    else if (method === 8) {
+      const inflater = new Inflate((chunk) => {
+        total += chunk.length;
+        if (total > maxBytes) throw tooLarge();
+      });
+      try {
+        if (!data.length) inflater.push(data, true);
+        for (let offset = 0; offset < data.length; offset += INFLATE_SLICE)
+          inflater.push(data.subarray(offset, offset + INFLATE_SLICE), offset + INFLATE_SLICE >= data.length);
+      } catch (error) {
+        if (error.status) throw error;
+        throw invalid();
+      }
+    } else throw invalid();
+    if (total > maxBytes) throw tooLarge();
+  }
+}
 
 export async function documentParts(file, bytes) {
   if (file.mime === "application/pdf") {
@@ -47,15 +98,7 @@ export async function documentParts(file, bytes) {
       },
     ];
   if (file.mime.endsWith("wordprocessingml.document")) {
-    let size = 0;
-    unzipSync(bytes, {
-      filter: (entry) => {
-        size += entry.originalSize;
-        if (size > 8 * 1024 * 1024)
-          throw rentalError("Das Word-Dokument ist entpackt zu groß.");
-        return false;
-      },
-    });
+    assertZipExpandedSize(bytes, MAX_DOCX_EXPANDED_BYTES);
     const result = await mammoth.extractRawText({
       arrayBuffer: bytes.buffer.slice(
         bytes.byteOffset,
@@ -92,7 +135,7 @@ export function pdfHtml({
   images = [],
   logo,
 }) {
-  return `<!doctype html><html lang="de"><meta charset="utf-8"><style>@page{size:A4;margin:18mm}*{box-sizing:border-box}body{font:11pt Arial,sans-serif;color:#172b2a;line-height:1.5}h1{font-size:25pt;line-height:1.2;color:#185d53}h1,h2{break-after:avoid}h2{font-size:15pt;margin-top:22pt}p{white-space:pre-line;overflow-wrap:anywhere;orphans:3;widows:3}.sender{font-size:9pt;border-bottom:1px solid #a9bfb9;padding-bottom:12px}.logo{max-height:55px;max-width:180px}table{width:100%;border-collapse:collapse;font-size:9pt;margin:14px 0}th,td{border-bottom:1px solid #ddd;text-align:left;padding:7px;overflow-wrap:anywhere}thead{display:table-header-group}tr,img{break-inside:avoid}img.photo{width:100%;max-height:210mm;object-fit:contain;margin-top:15px}.notice{background:#fff2cb;padding:12px}.source{font-size:9pt;overflow-wrap:anywhere}.footer{margin-top:22px;font-size:9pt;color:#49635d}</style><body><div class="sender">${logo ? `<img class="logo" src="${logo}" alt="Logo"><br>` : ""}${escapeHtml(sender.name)}<br>${escapeHtml(sender.address).replace(/\n/g, "<br>")}<br>${escapeHtml([sender.email, sender.phone].filter(Boolean).join(" · "))}</div>${simulated ? '<p class="notice">SIMULATION — mit Testantworten erstellt, nicht zur Veröffentlichung oder Abrechnung verwenden.</p>' : ""}<h1>${escapeHtml(title)}</h1>${content}${images.map((image) => `<img class="photo" src="${image}" alt="Objektbild">`).join("")}<p class="footer">Erstellt mit Zuloni</p></body></html>`;
+  return `<!doctype html><html lang="de"><meta charset="utf-8"><style>@page{size:A4;margin:18mm}*{box-sizing:border-box}body{font:11pt Arial,sans-serif;color:#172b2a;line-height:1.5}h1{font-size:25pt;line-height:1.2;color:#185d53}h1,h2{break-after:avoid}h2{font-size:15pt;margin-top:22pt}p{white-space:pre-line;overflow-wrap:anywhere;orphans:3;widows:3}.sender{font-size:9pt;border-bottom:1px solid #a9bfb9;padding-bottom:12px}.logo{max-height:55px;max-width:180px}table{width:100%;border-collapse:collapse;font-size:9pt;margin:14px 0}th,td{border-bottom:1px solid #ddd;text-align:left;padding:7px;overflow-wrap:anywhere}thead{display:table-header-group}tr,img{break-inside:avoid}img.photo{width:100%;max-height:210mm;object-fit:contain;margin-top:15px}.notice{background:#fff2cb;padding:12px}.source{font-size:9pt;overflow-wrap:anywhere}.footer{margin-top:22px;font-size:9pt;color:#49635d}</style><body><div class="sender">${logo ? `<img class="logo" src="${logo}" alt="Logo"><br>` : ""}${escapeHtml(sender.name)}<br>${escapeHtml(sender.address).replace(/\n/g, "<br>")}<br>${escapeHtml([sender.email, sender.phone].filter(Boolean).join(" · "))}</div>${simulated ? '<p class="notice">SIMULATION — mit Testantworten erstellt, nicht zur Veröffentlichung oder Abrechnung verwenden.</p>' : ""}<h1>${escapeHtml(title)}</h1>${content}${images.map((image) => `<img class="photo" src="${image}" alt="Objektbild">`).join("")}<p class="footer">Erstellt mit Domus</p></body></html>`;
 }
 export function exposeHtml(record) {
   const labels = {
@@ -137,7 +180,7 @@ export function statementHtml(statement, row) {
       )
       .join("") ||
     "<p>Keine Vorauszahlungen erfasst; Vollständigkeit wurde bestätigt.</p>"
-  }<p>Die Verteilung berücksichtigt bestätigte Nutzungszeiträume und die angegebenen Verteilerschlüssel. Belege und Berechnungsgrundlagen sind in Zuloni hinterlegt.</p>`;
+  }<p>Die Verteilung berücksichtigt bestätigte Nutzungszeiträume und die angegebenen Verteilerschlüssel. Belege und Berechnungsgrundlagen sind in Domus hinterlegt.</p>`;
 }
 export async function renderPdf(env, html) {
   if (!env.BROWSER)
@@ -243,7 +286,7 @@ export function csv(rows) {
     `"${String(
       typeof value === "object" ? JSON.stringify(value) : (value ?? ""),
     )
-      .replace(/^[=+@-]/, "'$&")
+      .replace(/^[=+@\-\t\r]/, "'$&")
       .replace(/"/g, '""')}"`;
   return [
     keys.map(cell).join(","),

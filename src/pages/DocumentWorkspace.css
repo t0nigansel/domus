@@ -1,6 +1,9 @@
 .document-workspace { min-width: 0; }
 .property-files .card-header-row { flex-wrap: wrap; gap: var(--spacing-md); }
 
+.document-filter-toggle { flex-shrink: 0; }
+.document-filter-toggle button { display: inline-flex; align-items: center; gap: var(--spacing-xs); }
+
 .document-date-filters {
     display: flex;
     flex-wrap: wrap;
@@ -17,6 +20,7 @@
     font-size: 0.875rem;
 }
 .document-date-filters input,
+.document-date-filters select,
 .document-date-filters button { min-height: 44px; }
 
 /* Hochladen */
@@ -47,7 +51,7 @@
 /* Wohnungsdossier */
 .dossier-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 16px; }
 .dossier-form label { display: flex; flex-direction: column; gap: 8px; }
-.dossier-actions { grid-column: 1 / -1; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.dossier-actions { grid-column: 1 / -1; display: flex; gap: var(--spacing-sm); align-items: center; flex-wrap: wrap; }
 
 @media (max-width: 600px) {
     .raw-file-row { flex-wrap: wrap; }

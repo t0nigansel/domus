@@ -4,10 +4,12 @@ import { createCloudApp } from './app.js';
 import { createAuth, missingAuthSettings } from './auth.js';
 import pg from 'pg';
 import { domainRequest, json } from './domain-api.js';
-import { withAccountTransaction, withDatabase } from './database.js';
+import { assertRuntimeRole, withAccountTransaction, withDatabase } from './database.js';
 import { mcpRequest } from './mcp.js';
-import { mcpEnabled, mcpAccountRequest } from './mcp-auth.js';
-import { canonicalRedirect, isAssetRequest } from './routing.js';
+import { mcpEnabled, mcpAccountRequest, removeUnusedOAuthClients } from './mcp-auth.js';
+import { canonicalRedirect, isAssetRequest, withPageSecurityHeaders } from './routing.js';
+import { turnstileEnabled } from './turnstile.js';
+import { JOB_RECOVERY_CRON, recoverQueuedJobs } from './job-dispatch.js';
 
 const app = createCloudApp(env);
 export { AssistantWorkflow } from './assistant-workflow.js';
@@ -25,7 +27,7 @@ export default {
         const authPath = path === '/api/auth' || path.startsWith('/api/auth/');
         const domainPath = path.startsWith('/api/') && path !== '/api/health';
         const ready = bindings.DOMUS_DOMAIN_ENABLED === 'true' && missingAuthSettings(bindings).length === 0;
-        if (path === '/api/access') return json({ ready });
+        if (path === '/api/access') return json({ ready, turnstileSiteKey: ready && turnstileEnabled(bindings) ? bindings.TURNSTILE_SITE_KEY : null });
         if ((mcpPath || mcpAccountPath || metadataPath) && (!ready || !mcpEnabled(bindings))) return json({ error: 'Der MCP-Zugang ist noch nicht freigeschaltet.' }, 503);
         if (authPath || metadataPath || mcpPath || (domainPath && ready)) {
             if (missingAuthSettings(bindings).length) {
@@ -35,9 +37,10 @@ export default {
             }
             const pool = new pg.Pool({
                 connectionString: bindings.HYPERDRIVE?.connectionString || bindings.DATABASE_URL,
-                max: 2, connectionTimeoutMillis: 5000,
+                max: 2, connectionTimeoutMillis: 5000, query_timeout: 15000,
             });
             try {
+                await assertRuntimeRole(pool, bindings);
                 const auth = createAuth(bindings, pool);
                 let response;
                 if (authPath || metadataPath) response = await auth.handler(request);
@@ -59,6 +62,8 @@ export default {
                 const headers = new Headers(response.headers);
                 headers.set('Cache-Control', 'no-store');
                 headers.set('X-Content-Type-Options', 'nosniff');
+                if (!headers.has('X-Frame-Options')) headers.set('X-Frame-Options', 'DENY');
+                headers.set('Referrer-Policy', 'no-referrer');
                 if (metadataPath) headers.set('Access-Control-Allow-Origin', '*');
                 return new Response(response.body, { status: response.status, headers });
             } catch (error) {
@@ -73,13 +78,16 @@ export default {
                 context.waitUntil(pool.end());
             }
         }
-        if (bindings.ASSETS && isAssetRequest(request)) return bindings.ASSETS.fetch(request);
+        if (bindings.ASSETS && isAssetRequest(request)) return withPageSecurityHeaders(await bindings.ASSETS.fetch(request), request, { turnstile: turnstileEnabled(bindings) });
         return expressHandler.fetch(request, bindings, context);
     },
     async scheduled(_event, bindings, context) {
         if (bindings.DOMUS_DOMAIN_ENABLED !== 'true') return;
+        context.waitUntil(recoverQueuedJobs(bindings));
+        if (_event.cron === JOB_RECOVERY_CRON) return;
         context.waitUntil(removeOrphanedFiles(bindings));
         context.waitUntil(resumeDeletions(bindings));
+        if (mcpEnabled(bindings)) context.waitUntil(withDatabase(bindings, removeUnusedOAuthClients));
     },
 };
 

@@ -1,4 +1,4 @@
-/* Zuloni - Premium Design System */
+/* Domus - Premium Design System */
 :root {
   /* Farben aus der Faktio-Palette: Grautöne aus dem Logo-Navy abgeleitet, Mint als einziger Akzent. */
   --color-primary: #0b7a52;            /* Faktio mint-strong: Links, Icons, aktive Rahmen (5,3:1 auf Weiß) */
@@ -196,9 +196,10 @@ html {
 }
 
 .page-container {
+  width: 100%;
   padding: var(--spacing-lg);
   max-width: 1400px;
-  margin: 0 auto;
+  margin: 0;
 }
 
 .page-header {
@@ -213,6 +214,20 @@ html {
 
 .page-header > div {
   min-width: 0;
+}
+
+.page-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xs, 4px);
+  margin-bottom: var(--spacing-sm);
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+
+.page-back-link:hover {
+  color: var(--color-text-main);
 }
 
 .page-header > .btn-primary {
@@ -311,7 +326,7 @@ button.small,
 .btn-outline.small,
 .btn-danger.small,
 .btn-secondary.small {
-  padding: 6px 12px;
+  padding: var(--spacing-sm) var(--spacing-lg);
   font-size: 0.875rem;
 }
 
@@ -329,7 +344,24 @@ button.small,
 }
 
 /* Global Form Styles */
-.btn-primary, .btn-outline, .btn-danger, .btn-secondary { min-height: 44px; }
+.btn-primary, .btn-outline, .btn-danger, .btn-secondary {
+  min-height: 44px;
+  max-width: 100%;
+  border: 1px solid transparent;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  font-family: inherit;
+  font-weight: 500;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: normal;
+}
+.btn-outline { border-color: var(--color-border); }
+.btn-text { min-height: 44px; }
+:is(.btn-primary, .btn-outline, .btn-danger, .btn-secondary, .btn-text):focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+:is(.btn-primary, .btn-outline, .btn-danger, .btn-secondary):disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+.section-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--spacing-md); margin-bottom: var(--spacing-md); }
+.section-heading > :is(h2, h3) { margin: 0; }
 .collapsible-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-md); margin-bottom: var(--spacing-md); }
 .collapsible-panel-heading h3 { margin: 0; font-size: 1.125rem; }
 .collapsible-panel-heading button { flex: 0 0 44px; padding: 0; }
@@ -387,6 +419,36 @@ button.small,
   line-height: 1.5;
 }
 
+.edit-select,
+.assistant-field select,
+.assistant-select,
+.rental-form select,
+.dossier-form select {
+  appearance: none;
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239a9fb2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  cursor: pointer;
+}
+
+.settings-logo-preview { max-width: 150px; max-height: 80px; object-fit: contain; }
+
+/* Tab rows scroll horizontally on narrow screens: keep scrolled tab flush and hint more content. */
+.property-tabs, [role="tablist"] {
+  scroll-padding-inline: 24px;
+  padding-inline-end: 28px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+}
+.property-tabs::-webkit-scrollbar, [role="tablist"]::-webkit-scrollbar { display: none; }
+.property-tabs [role="tab"], [role="tablist"] > [role="tab"] { scroll-snap-align: center; }
+@media (min-width: 701px) {
+  .property-tabs, [role="tablist"] { -webkit-mask-image: none; mask-image: none; }
+}
+
 .edit-input:focus,
 .edit-select:focus,
 .edit-textarea:focus,
@@ -401,7 +463,10 @@ button.small,
 
 .form-actions {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
   gap: var(--spacing-sm);
   margin-top: var(--spacing-lg);
 }

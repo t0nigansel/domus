@@ -35,7 +35,7 @@ export const useIssues = () => {
                 ...issueData
             };
             const created = await issueService.create(newIssue);
-            setIssues(prev => [...prev, created]);
+            setIssues(prev => [...prev.filter(item => item.id !== created.id), created]);
             return created;
         } catch (err) {
             console.error('Failed to add issue:', err);

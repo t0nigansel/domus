@@ -1,10 +1,24 @@
-# Zuloni - Property Management System
+# Domus - Property Management System
 
 Der [Styleguide](STYLEGUIDE.md) hält Designwerte, UI-Verhalten und vereinbarte
 Gestaltungswünsche fest. Neue Oberflächen orientieren sich an diesen Regeln.
 
 Der Lesezugang für KI-Assistenten ist in [MCP.md](MCP.md) dokumentiert,
 einschließlich Werkzeugen, OAuth-Freigabe, Widerruf und Freischaltung nach Migration.
+
+Vorbereitete Datenschutz- und Vertragsunterlagen liegen unter
+[legal/AVV.md](legal/AVV.md), [legal/ANLAGEN.md](legal/ANLAGEN.md) und
+[legal/BETRIEBSDATENSCHUTZ.md](legal/BETRIEBSDATENSCHUTZ.md). Sie sind als Entwürfe
+mit belegtem Stand und offenen Nachweisen gekennzeichnet; daraus folgt kein
+bereits erfolgter Vertragsabschluss oder eine Freigabe für Fremddaten.
+
+AVV-Status, Abschlussnachweise und die bearbeitbare Mietervorlage liegen unter
+**Einstellungen → Datenschutz**. Der vorhandene AVV ist weiterhin ein nicht
+abschließbarer Entwurf; die Datensperre bleibt deaktiviert. Migration,
+Schreibwegprüfung und Voraussetzungen für die Betreiberfreigabe sind in
+[legal/PRIVACY-RELEASE.md](legal/PRIVACY-RELEASE.md) dokumentiert.
+`npm run test:privacy` prüft Oberfläche, API, PostgreSQL-Kontentrennung und PDFs
+mit isolierten Testdaten (Docker und Playwright-Chromium erforderlich).
 
 [![CI Pipeline](https://github.com/t0nigansel/domus/actions/workflows/ci.yml/badge.svg)](https://github.com/t0nigansel/domus/actions/workflows/ci.yml)
 [![Nightly Tests](https://github.com/t0nigansel/domus/actions/workflows/nightly-agents.yml/badge.svg)](https://github.com/t0nigansel/domus/actions/workflows/nightly-agents.yml)
@@ -14,8 +28,8 @@ A property management application for small landlords: properties, tenants, issu
 
 > This project was previously hosted at `github.com/tonileet/domus` and is now maintained here.
 
-Die produktive Anwendung ist unter **https://www.zuloni.com** erreichbar.
-Die Umstellung ist in [ZULONI-MIGRATION.md](ZULONI-MIGRATION.md) dokumentiert.
+Die produktive Anwendung ist unter **https://domus.tgansel.com** erreichbar.
+Die zwischenzeitliche Marke Zuloni und die Rückbenennung auf Domus sind in [ZULONI-MIGRATION.md](ZULONI-MIGRATION.md) dokumentiert.
 
 ## Architecture
 
@@ -28,6 +42,17 @@ Die Umstellung ist in [ZULONI-MIGRATION.md](ZULONI-MIGRATION.md) dokumentiert.
 
 The frontend calls the API under the same origin at `/api` (see `src/utils/api.js`); in development and preview, Vite forwards these requests to the API server.
 The local API stores data in `server/db.json`, seeded from `server/initialData.js` if the file doesn't exist. The cloud API starts accounts empty and stores their data in PostgreSQL.
+
+Both APIs use `server/entityOperations.js` for entity validation and mutations.
+Legacy tenant changes adjust the related occupant counts in the same server
+operation; the browser refreshes the property view instead of writing a second
+record. Cloud read requests load only the tables needed by their response;
+write operations retain the complete transactional snapshot.
+
+Assistant jobs are recorded before workflow dispatch. Retrying the same queued
+request uses the same workflow ID; a five-minute scheduled recovery also dispatches
+orphaned queued jobs. Existing running or terminal workflows are not automatically
+restarted, avoiding duplicate AI execution. Daily file cleanup stays on its own schedule.
 
 The cloud application runs on Cloudflare Workers with verified email/password login, account-isolated PostgreSQL via Hyperdrive and private R2 files. The local development entrypoint continues to use lowdb. See [SaaS-Umbauplan.md](SaaS-Umbauplan.md) for deployment status and the remaining pilot operations work.
 
@@ -56,6 +81,7 @@ build under `dist-cloud/`, never local data directories or `server/db.json`.
 npm run dev:cloud           # build and run locally with emulated storage
 npm run test:cloud          # local Workers runtime, routing, R2 and auth checks
 npm run test:cloud:integration # isolated Docker PostgreSQL, Workers, R2 and browser flows
+npm run test:layout         # isolated UI fixtures: landing, setup and layout regression checks
 npm run deploy:preview     # deploy to domus-preview
 npm run deploy:production  # deploy to domus
 ```
@@ -68,15 +94,19 @@ relationships. Writes within an account are serialized while the existing rental
 rules run, including idempotent rental completion. Read requests use a consistent,
 read-only snapshot. The Worker does not import the local filesystem/lowdb API.
 
-Better Auth uses PostgreSQL, database-backed rate limits and a pilot email
-allowlist. Password resets invalidate existing sessions. Team administration is
+Better Auth uses PostgreSQL and database-backed rate limits. Registration is public
+when `PUBLIC_REGISTRATION=true`; otherwise only addresses in `PILOT_EMAILS` can register.
+Signup is limited to five attempts per IP per hour and requires email verification.
+Password resets invalidate existing sessions. Team administration is
 currently closed. Files use bounded multipart uploads, signature checks, private
 downloads, a 20 MB upload limit and a 1 GB account quota. The one-time legacy import
 also preserves historical file formats and larger files. A daily job removes R2
 objects that have had no metadata reference for at least 24 hours.
 
-Required runtime secrets are `BETTER_AUTH_SECRET` and `PILOT_EMAILS`. Transactional
-mail uses the `EMAIL` Cloudflare binding, restricted to `MAIL_FROM`. The sender is `no-reply@zuloni.com`, authenticated through Cloudflare Email Sending.
+The required runtime secret is `BETTER_AUTH_SECRET`; `PILOT_EMAILS` is additionally
+required when public registration is disabled. Preview and production enable public
+registration in Wrangler configuration. Transactional
+mail uses the `EMAIL` Cloudflare binding, restricted to `MAIL_FROM`. The sender is `info@tgansel.com`, authenticated through Cloudflare Email Sending.
 `RESEND_API_KEY` remains supported for environments using Resend instead of the
 binding. `BETTER_AUTH_URL` is configured separately per environment. Each
 environment now has its own Neon PostgreSQL 17 project in AWS Frankfurt
@@ -308,6 +338,16 @@ The API has no authentication, so it's locked down to local use:
 | `ALLOWED_HOSTS` | `localhost,127.0.0.1,[::1]` | Accepted `Host` headers (blocks DNS rebinding). |
 
 Writes (`POST`/`PUT`) must be sent as `application/json`.
+
+## Retrying creation requests
+
+Normal JSON creation requests accept an optional `Idempotency-Key` header (8–200 letters, digits, `.`, `_`, `:`, or `-`). This covers properties, tenants, documents, issues, costs, contacts, buildings, exposes, utility statements (including copies), rentals, applications, viewings and lease confirmation/completion. Reuse the same key and request body when retrying a lost response. Cloud receipts are scoped to the account and user and committed in the same transaction as the created record; concurrent retries return the original response and status. Reusing a key for another path or payload returns HTTP 409. Requests without a key retain their existing behavior.
+
+The browser stores pending keys and their original request bodies in the tab's `sessionStorage` before sending, so retries survive a full page reload, including navigation while the request is still in flight. Cloud requests are restored only for the verified user and account. It reuses the original body even if a hook regenerates `id` or `createdAt`. A successful response ends that intent, so another deliberate identical creation gets a new key. Pending requests are removed on logout, session expiry, account/user changes or definitive validation errors; closing the tab normally ends its storage. If browser storage is blocked or full, protection falls back to memory and only survives within the current page. Editing the submitted fields starts a new intent; check the overview first if the previous outcome is uncertain. Reloading does not automatically submit a request or restore its form: resubmitting the same fields reuses the saved intent.
+
+Response snapshots can be replayed for 24 hours. After that, or after deleting the created entity, retries return HTTP 409 instead of creating it again. The cloud maintenance run removes expired response copies; minimal hashed receipts remain until account deletion. Local JSON storage discards expired copies on subsequent successful creates. Internal receipts are excluded from account data exports.
+
+Before deploying this feature, apply domain migration `003_creation_receipts.sql` using the existing `db:migrate:domain` workflow. The migration and application change must be released together.
 
 ## License
 

@@ -124,18 +124,6 @@
     min-width: 180px;
 }
 
-.issue-form-label {
-    font-size: 0.875rem;
-    font-weight: 500;
-    color: var(--color-text-muted);
-}
-
-.issue-attachments-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-
 .required-mark {
     color: var(--color-danger);
 }

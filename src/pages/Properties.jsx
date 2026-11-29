@@ -1,16 +1,24 @@
 import { useTranslation } from '../i18n';
 import Buildings from './Buildings';
+import { useCloudAuth } from '../context/CloudAuthContext';
+import './Properties.css';
 import React, { useState } from 'react';
-import { useNavigate, useMatch, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useMatch, useSearchParams } from 'react-router-dom';
 import { PropertyPage } from './PropertyDetails';
 import { useData } from '../context/DataContext';
 import { Building, Ruler, Euro, AlertCircle } from 'lucide-react';
 import { PageHeader, CollapsiblePanel, useToast, List, ListRow, ListEmpty, Badge } from '../components/common';
 import { useQuickAction } from '../hooks/useQuickAction';
 import { ISSUE_STATUS } from '../constants/status';
+import { formatCurrency } from '../utils/format';
 
 const Properties = () => {
     const { t } = useTranslation();
+    const auth = useCloudAuth();
+    const buildingList = useMatch("/buildings");
+    const buildingDetail = useMatch("/buildings/:id");
+    const houses = !!(buildingList || buildingDetail);
+    const [addingHouse, setAddingHouse] = useState(false);
     const { properties, issues, addProperty } = useData();
     const [isAddingProperty, setIsAddingProperty] = useQuickAction();
     const { addToast } = useToast();
@@ -59,9 +67,13 @@ const Properties = () => {
 
     return (
         <div className="page-container">
-            <PageHeader title={t("Properties")} onAction={() => setIsAddingProperty(true)} />
+            <PageHeader title={t(houses ? 'Häuser' : 'Properties')} actionLabel="Anlegen" onAction={() => houses ? setAddingHouse(true) : setIsAddingProperty(true)} />
+            {auth && <nav className="property-view-switcher" aria-label={t("Properties")}>
+                <Link to="/properties" aria-current={!houses ? "page" : undefined}>{t("Properties")}</Link>
+                <Link to="/buildings" aria-current={houses ? "page" : undefined}>{t("H\u00e4user")}</Link>
+            </nav>}
 
-            <CollapsiblePanel title={t("New Property")} isOpen={isAddingProperty} onClose={() => setIsAddingProperty(false)}>
+            <CollapsiblePanel title={t("New Property")} isOpen={isAddingProperty && !houses} onClose={() => setIsAddingProperty(false)}>
                 <form onSubmit={handleAddSubmit}>
                     <div className="form-row">
                         <div className="form-group" style={{ flex: 1 }}>
@@ -154,13 +166,13 @@ const Properties = () => {
                         </div>
                     </div>
                     <div className="form-actions">
-                        <button type="submit" className="btn-primary small">{t("Save Property")}</button>
+                        <button type="submit" className="btn-primary small">{t("Save")}</button>
                         <button type="button" className="btn-outline small" onClick={() => setIsAddingProperty(false)}>{t("Cancel")}</button>
                     </div>
                 </form>
             </CollapsiblePanel>
 
-            <Buildings />
+            {houses ? <Buildings adding={addingHouse} onAddingChange={setAddingHouse} /> : <>
             {expandedId && !properties.some(property => property.id === expandedId) && <p role="alert">{t('Wohnung nicht gefunden.')}</p>}
             {properties.length > 0 ? (
                 <List>
@@ -179,7 +191,7 @@ const Properties = () => {
                                 meta={<>
                                     {openIssues > 0 && <Badge icon={AlertCircle} tone="warning" title={t("Has Open Issues")}>{t('{count} offen', { count: openIssues })}</Badge>}
                                     {property.size && <Badge icon={Ruler}>{property.size} {t("m²")}</Badge>}
-                                    <Badge icon={Euro} tone="strong">{nonRental ? t("Kein Mietverhältnis") : hasRent ? `${property.coldRent + property.nebenkosten} €` : t('Noch offen')}</Badge>
+                                    <Badge icon={Euro} tone="strong">{nonRental ? t("Kein Mietverhältnis") : hasRent ? formatCurrency(property.coldRent + property.nebenkosten, { decimals: Number.isInteger(property.coldRent + property.nebenkosten) ? 0 : 2 }) : t('Noch offen')}</Badge>
                                 </>}
                             >
                                 <PropertyPage
@@ -196,6 +208,7 @@ const Properties = () => {
             ) : (
                 <ListEmpty icon={<Building size={40} />}>{t("Noch keine Wohnungen angelegt.")}</ListEmpty>
             )}
+            </>}
         </div>
     );
 };

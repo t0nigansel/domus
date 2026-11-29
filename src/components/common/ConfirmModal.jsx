@@ -45,14 +45,14 @@ export const ConfirmModal = ({ isOpen, title, message, onConfirm, onCancel, conf
                     {t(message)}
                 </p>
 
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--spacing-md)' }}>
-                    <button className="btn-outline" onClick={onCancel}>{t("Cancel")}</button>
+                <div className="form-actions">
                     <button
                         className={confirmType === 'danger' ? 'btn-danger' : 'btn-primary'}
                         onClick={onConfirm}
                     >
                         {t(confirmText)}
                     </button>
+                    <button className="btn-outline" onClick={onCancel}>{t("Cancel")}</button>
                 </div>
             </div>
             <style>{`

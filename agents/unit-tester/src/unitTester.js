@@ -263,33 +263,15 @@ afterEach(() => {
 
     if (functions.length === 0) return null;
 
-    const relativePath = module.path.replace(this.config.projectRoot, '').replace(/^\//, '');
-    const importPath = relativePath.replace(/^src\//, '../').replace(/\.js$/, '');
-
-    let testContent = `import { describe, it, expect } from 'vitest';
-import { ${functions.join(', ')} } from '${importPath}';
+    let testContent = `import { describe, it } from 'vitest';
 
 describe('${module.name}', () => {
 `;
 
     for (const fn of functions) {
       testContent += `  describe('${fn}', () => {
-    it('should be defined', () => {
-      expect(${fn}).toBeDefined();
-      expect(typeof ${fn}).toBe('function');
-    });
-
-    it('should handle valid input', () => {
-      // TODO: Add test cases with valid input
-      // const result = ${fn}(validInput);
-      // expect(result).toBe(expectedOutput);
-    });
-
-    it('should handle edge cases', () => {
-      // TODO: Add edge case tests
-      // expect(${fn}(null)).toBeDefined();
-      // expect(${fn}(undefined)).toBeDefined();
-    });
+    it.todo('should handle valid input');
+    it.todo('should handle edge cases');
   });
 
 `;
@@ -304,9 +286,6 @@ describe('${module.name}', () => {
    * Generate service test
    */
   async generateServiceTest(module, content) {
-    const relativePath = module.path.replace(this.config.projectRoot, '').replace(/^\//, '');
-    const importPath = relativePath.replace(/^src\//, '../').replace(/\.js$/, '');
-
     // Extract exported functions/methods
     const exportPattern = /export\s+(?:const|function|async function)\s+(\w+)/g;
     const exports = [];
@@ -318,42 +297,15 @@ describe('${module.name}', () => {
 
     if (exports.length === 0) return null;
 
-    let testContent = `import { describe, it, expect, beforeEach, vi } from 'vitest';
-import * as service from '${importPath}';
-
-// Mock API utility
-vi.mock('../../utils/api', () => ({
-  api: {
-    get: vi.fn(),
-    post: vi.fn(),
-    put: vi.fn(),
-    delete: vi.fn(),
-  }
-}));
+    let testContent = `import { describe, it } from 'vitest';
 
 describe('${module.name}', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
 `;
 
     for (const exportName of exports) {
       testContent += `  describe('${exportName}', () => {
-    it('should be defined', () => {
-      expect(service.${exportName}).toBeDefined();
-    });
-
-    it('should handle successful operation', async () => {
-      // TODO: Add test for successful operation
-      // const result = await service.${exportName}(testData);
-      // expect(result).toBeDefined();
-    });
-
-    it('should handle errors gracefully', async () => {
-      // TODO: Add test for error handling
-      // await expect(service.${exportName}(invalidData)).rejects.toThrow();
-    });
+    it.todo('should handle successful operation');
+    it.todo('should propagate errors');
   });
 
 `;
@@ -368,31 +320,10 @@ describe('${module.name}', () => {
    * Generate test for a custom hook
    */
   async generateHookTest(module, _content) {
-    const relativePath = module.path.replace(this.config.projectRoot, '').replace(/^\//, '');
-    const importPath = relativePath.replace(/^src\//, '../').replace(/\.js$/, '');
-
-    let testContent = `import { describe, it, expect, vi } from 'vitest';
-import { ${module.name} } from '${importPath}';
-
-// Mock dependencies if needed
-vi.mock('../../utils/api', () => ({
-  api: {
-    get: vi.fn(),
-    post: vi.fn(),
-    put: vi.fn(),
-    delete: vi.fn(),
-  }
-}));
+    const testContent = `import { describe, it } from 'vitest';
 
 describe('${module.name}', () => {
-  it('should be defined', () => {
-    expect(${module.name}).toBeDefined();
-  });
-
-  it('should initialize correctly', () => {
-    // const { result } = renderHook(() => ${module.name}());
-    // expect(result.current).toBeDefined();
-  });
+  it.todo('should load and update state, and handle failures');
 });
 `;
     return testContent;

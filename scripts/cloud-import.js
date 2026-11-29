@@ -6,6 +6,7 @@ import { getPlatformProxy } from 'wrangler';
 import { emptyData, entities, loadData, saveData } from '../server/cloud/store.js';
 import { withAccountTransaction } from '../server/cloud/database.js';
 import { overlaps } from '../src/domain/rentals.js';
+import { assertAvv, assertAvvInTransaction } from '../server/cloud/privacy-policy.js';
 
 const args = process.argv.slice(2);
 const argument = name => args[args.indexOf(name) + 1];
@@ -43,12 +44,14 @@ try {
     const userId = users.rows[0].id;
     const accountId = `domus-${userId}`;
     const accounts = await withAccountTransaction(client, accountId, () => client.query('SELECT id FROM domus_accounts WHERE id = $1 AND owner_user_id = $2', [accountId, userId]));
-    if (!accounts.rows.length) throw new Error('The verified user must open Zuloni once before importing');
+    if (!accounts.rows.length) throw new Error('The verified user must open Domus once before importing');
+    await assertAvv(client, accountId);
     manifest.accountId = accountId;
     console.log(JSON.stringify({ environment, entities: manifest.entities, files: manifest.files.length, bytes: manifest.bytes, apply: args.includes('--apply') }));
     // Validate all relational references in a rolled-back database transaction before any upload.
     const preflight = await withAccountTransaction(client, accountId, async () => {
         await client.query('SELECT id FROM domus_accounts WHERE id = $1 FOR UPDATE', [accountId]);
+        await assertAvvInTransaction(client, accountId);
         const imported = await client.query('SELECT source_hash FROM domus_imports WHERE account_id = $1 AND source_hash = $2', [accountId, sourceHash]);
         if (imported.rows.length) return { imported: true };
         const current = await loadData(client, accountId);
@@ -80,6 +83,7 @@ try {
             const buffer = await readFile(path.join(filesRoot, file.hash));
             await withAccountTransaction(client, accountId, async () => {
                 await client.query('SELECT id FROM domus_accounts WHERE id = $1 FOR UPDATE', [accountId]);
+                await assertAvvInTransaction(client, accountId);
                 const existing = await proxy.env.FILES.head(file.key);
                 if (!existing || existing.size !== buffer.length || existing.customMetadata?.sha256 !== file.hash || Date.now() - existing.uploaded.getTime() > 12 * 60 * 60 * 1000) {
                     await proxy.env.FILES.put(file.key, buffer, { httpMetadata: { contentType: file.mime }, customMetadata: { sha256: file.hash } });
@@ -93,6 +97,7 @@ try {
         }
         await withAccountTransaction(client, accountId, async () => {
             await client.query('SELECT id FROM domus_accounts WHERE id = $1 FOR UPDATE', [accountId]);
+            await assertAvvInTransaction(client, accountId);
             const imported = await client.query('SELECT source_hash FROM domus_imports WHERE account_id = $1 AND source_hash = $2', [accountId, sourceHash]);
             if (imported.rows.length) return;
             const current = await loadData(client, accountId);

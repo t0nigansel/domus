@@ -6,6 +6,20 @@ import { clearOtherCovers, fileMetadata, limitedBody, MAX_FILE_BYTES, readJson, 
 import { renameDocument } from '../../src/domain/documents.js';
 import { assistantRequest } from './assistant-api.js';
 import { recordList } from './assistant-store.js';
+import { creationIntent, withCreationReceipt } from '../creationReceipts.js';
+import { privacyRequest } from './privacy-api.js';
+import { assertAvv, requiresAvv } from './privacy-policy.js';
+import { personRequest } from './person-api.js';
+import { disclosureView } from '../../src/domain/aiProviders.js';
+
+// tenancyView needs leases and both sides of the tenant/property relationship.
+const readDependencies = {
+    properties: ['properties', 'tenants', 'leases'],
+    tenants: ['properties', 'tenants', 'leases'],
+    rentals: ['rentals', 'leases', 'tenants'],
+    files: ['documents', 'documentFiles'],
+    documents: ['documents'], issues: ['issues'], costs: ['costs'], contacts: ['contacts'],
+};
 
 export function json(data, status = 200) {
     return Response.json(data, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
@@ -21,6 +35,10 @@ export async function domainRequest(request, env, client, user, auth) {
     const account = await ensureAccount(client, user);
     if (account.deleting && resource !== 'jobs') throw rentalError('Dieses Konto wird gelöscht.', 410);
     if (resource === 'session' && method === 'GET') return json({ user: { id: user.id, name: user.name, email: user.email }, account });
+    if (resource === 'privacy') return privacyRequest(request, env, client, user, account);
+    if (resource === 'ai-disclosures' && method === 'GET') return json(disclosureView(url.searchParams.get('provider')));
+    if (requiresAvv(request)) await assertAvv(client, account.id);
+    if (resource === 'persons') return personRequest(request, client, user, account);
     const assistant = await assistantRequest(request, env, client, user, account, auth);
     if (assistant) return assistant;
 
@@ -40,8 +58,9 @@ export async function domainRequest(request, env, client, user, auth) {
         } else input = await readJson(request);
     }
     const audit = write ? { action: method, entity: resource } : null;
-    return accountAction(client, account, user.id, async data => {
-        data.buildings = await recordList(client, account.id, 'buildings');
+    const intent = creationIntent(method, `/${parts.join('/')}`, request.headers.get('Idempotency-Key'), input);
+    return accountAction(client, account, user.id, async data => withCreationReceipt(client, account.id, user.id, intent, async () => {
+        if (write) data.buildings = await recordList(client, account.id, 'buildings');
         if(write&&id&&['documents','files'].includes(resource)) {
             const protectedRecord=await client.query("SELECT id FROM assistant_records WHERE account_id=$1 AND data->>'status'='final' AND ((data->'documentIds') ? $2 OR EXISTS(SELECT 1 FROM jsonb_array_elements(COALESCE(data->'documents','[]'::jsonb)) d WHERE d->>'id'=$2)) LIMIT 1",[account.id,id]);
             if(protectedRecord.rows.length&&(method==='DELETE'||input?.propertyId!==undefined||input?.buildingId!==undefined||input?.category!==undefined))throw rentalError('Der Beleg gehört zu einer finalisierten Version. Zuordnung und Original bleiben erhalten.',409);
@@ -104,9 +123,11 @@ export async function domainRequest(request, env, client, user, auth) {
                 return json(row);
             }
             if ((method === 'POST' && !id) || (['PUT', 'DELETE'].includes(method) && id)) {
-                return json(changeEntity(data, resource, method, id, input), method === 'POST' ? 201 : 200);
+                const result = changeEntity(data, resource, method, id, input);
+                if (method === 'DELETE') await client.query('UPDATE creation_receipts SET response=NULL WHERE account_id=$1 AND resource=$2 AND target_id=$3', [account.id, resource, id]);
+                return json(result, method === 'POST' ? 201 : 200);
             }
         }
         throw rentalError('Funktion nicht gefunden.', 404);
-    }, audit);
+    }), audit, readDependencies[resource] || []);
 }

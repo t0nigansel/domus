@@ -26,8 +26,8 @@ describe('Letting workspace', () => {
         expect(screen.queryByText('Vorgänge')).not.toBeInTheDocument();
         expect(screen.queryByText('Bestandsmieter prüfen')).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Neuvermietung', exact: true }));
-        expect(screen.getByRole('button', { name: 'Neuvermietung starten' })).toBeVisible();
-        expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Neuvermietung starten' })).not.toBeInTheDocument();
+        expect(screen.getByLabelText('Bezeichnung')).toBeVisible();
         fireEvent.click(screen.getByRole('button', { name: 'Historie', exact: true }));
         expect(screen.queryByText('Sandy')).not.toBeInTheDocument();
         expect(screen.getByText('Noch keine abgeschlossenen Mietverhältnisse oder Vermietungen.')).toBeVisible();
@@ -35,12 +35,12 @@ describe('Letting workspace', () => {
     it('edits lease values through the dedicated endpoint and retains the form on failure', async () => {
         workflow.save.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'l1' });
         show();
-        fireEvent.click(screen.getByRole('button', { name: 'Vertragsdaten bearbeiten' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }));
         fireEvent.change(screen.getByLabelText('Kaltmiete (€ / Monat)'), { target: { value: '900.50' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Vertragsdaten speichern' }));
+        fireEvent.submit(screen.getByLabelText('Kaltmiete (€ / Monat)').closest('form'));
         await waitFor(() => expect(workflow.save).toHaveBeenCalledWith('/leases/l1', expect.objectContaining({ start: '2026-07-01', coldRent: '900.50', utilities: '100.00', contractDocumentId: '' }), 'PUT'));
         expect(screen.getByLabelText('Kaltmiete (€ / Monat)')).toHaveValue(900.5);
-        fireEvent.click(screen.getByRole('button', { name: 'Vertragsdaten speichern' }));
+        fireEvent.submit(screen.getByLabelText('Kaltmiete (€ / Monat)').closest('form'));
         await waitFor(() => expect(screen.queryByLabelText('Kaltmiete (€ / Monat)')).not.toBeInTheDocument());
     });
     it('captures a missing existing contract on demand and keeps its apartment fixed', async () => {
@@ -56,6 +56,15 @@ describe('Letting workspace', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Bestandsvertrag bestätigen' }));
         await waitFor(() => expect(workflow.save).toHaveBeenCalledWith('/leases/confirm', expect.objectContaining({ propertyId: 'p2', tenantIds: ['t1'] })));
     });
+    it('shows an active tenant without a lease as the current tenancy and offers to complete it', () => {
+        workflow.leases = [];
+        workflow.legacyTenants = [{ id: 't1', name: 'Sandy', status: 'Active', propertyId: 'p2', leaseStart: '2026-07-01' }];
+        show();
+        expect(screen.queryByText('Kein aktiver Mietvertrag erfasst')).not.toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Sandy' })).toHaveAttribute('href', '/tenants/t1');
+        expect(screen.getByText(/Seit 01\.07\.2026/)).toBeVisible();
+        expect(screen.getByText('Mietvertrag vervollständigen')).toBeVisible();
+    });
     it('shows all apartments from the main menu and keeps new lettings scoped to the selected apartment', async () => {
         const view = show('/rentals');
         expect(screen.getByRole('heading', { name: 'Wohnung auswählen' })).toBeVisible();
@@ -64,7 +73,7 @@ describe('Letting workspace', () => {
         show('/rentals?propertyId=p2&new=1');
         expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
         expect(screen.getByLabelText('Bezeichnung')).toHaveValue('Neuvermietung OG rechts');
-        fireEvent.click(screen.getByRole('button', { name: 'Vorgang speichern' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(workflow.save).toHaveBeenCalledWith('', expect.objectContaining({ propertyId: 'p2' })));
     });
     it('shows one step of a letting at a time and locks completed records', () => {
@@ -76,7 +85,7 @@ describe('Letting workspace', () => {
         fireEvent.click(screen.getByRole('button', { name: '3. Besichtigungen' }));
         expect(screen.getByRole('button', { name: 'Besichtigung hinzufügen' })).toBeVisible();
         expect(screen.queryByText('Alex')).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Weiter zu Vertrag' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Weiter' })).toBeDisabled();
         view.unmount();
         workflow.rentals[0].phase = 'Completed';
         show('/rentals/r1');

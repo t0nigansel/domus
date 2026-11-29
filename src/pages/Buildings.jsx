@@ -8,36 +8,30 @@ import { useAssistant } from "../hooks/useAssistant";
 import { api } from "../utils/api";
 import { AssistantField as Field } from "../components/AssistantCommon";
 import { List, ListRow } from '../components/common';
+import { formatCurrency, formatDate } from "../utils/format";
 import PropertyFiles from "../components/PropertyFiles";
 
-export default function Buildings() {
+export default function Buildings({ adding, onAddingChange }) {
   const auth = useCloudAuth(),
     { t } = useTranslation(),
     state = useAssistant("/buildings", !!auth);
-  const [adding, setAdding] = useState(false);
   const expandedId = useMatch('/buildings/:id')?.params.id;
   const navigate = useNavigate();
   if (!auth) return null;
   return (
     <section className="building-section">
-      <div className="assistant-actions building-heading">
-        <h2>{t("Häuser")}</h2>
-        <button className="btn-outline" onClick={() => setAdding(!adding)}>
-          {t("Haus anlegen")}
-        </button>
-      </div>
       {state.error && <p role="alert">{state.error}</p>}
       {adding && (
         <div className="assistant-card">
         <BuildingForm
           key="new"
           busy={state.busy}
-          onCancel={() => setAdding(false)}
+          onCancel={() => onAddingChange(false)}
           onSave={(value) =>
             state.run(async () => {
               await api.post("/buildings", value);
               await state.refresh();
-              setAdding(false);
+              onAddingChange(false);
             })
           }
         />
@@ -48,7 +42,7 @@ export default function Buildings() {
         <ListRow key={building.id} icon={<House size={20} />} title={building.name}
           subtitle={[building.street, building.postalCode, building.city].filter(Boolean).join(' · ')}
           expanded={expandedId === building.id}
-          onToggle={() => navigate(expandedId === building.id ? '/properties' : `/buildings/${building.id}`, { preventScrollReset: true })}>
+          onToggle={() => navigate(expandedId === building.id ? '/buildings' : `/buildings/${building.id}`, { preventScrollReset: true })}>
           <BuildingDetails id={building.id} onSaved={state.refresh} />
         </ListRow>
       ))}</List>
@@ -93,7 +87,7 @@ function BuildingForm({ value = {}, busy, onSave, onCancel }) {
           />
         ))}
       </div>
-      <div className="assistant-actions">
+      <div className="assistant-actions form-actions">
         <button className="btn-primary" disabled={busy}>{t('Speichern')}</button>
         <button type="button" className="btn-outline" disabled={busy} onClick={onCancel}>{t('Abbrechen')}</button>
       </div>
@@ -101,7 +95,7 @@ function BuildingForm({ value = {}, busy, onSave, onCancel }) {
   );
 }
 function BuildingDetails({ id, onSaved }) {
-  const { t, locale } = useTranslation(),
+  const { t } = useTranslation(),
     { properties, updateProperty, costs, updateCost } = useData();
   const state = useAssistant(`/buildings/${id}`),
     [editing, setEditing] = useState(false),
@@ -124,6 +118,10 @@ function BuildingDetails({ id, onSaved }) {
         </p>
       )}
       <section className="assistant-card">
+        <div className="section-heading">
+          <h2>{t('Hausdaten')}</h2>
+          {!editing && <button className="btn-outline" onClick={() => setEditing(true)}>{t('Bearbeiten')}</button>}
+        </div>
         {editing ? (
           <BuildingForm
             key={building.revision}
@@ -148,17 +146,14 @@ function BuildingDetails({ id, onSaved }) {
             <p>{building.description}</p>
             <p>{building.equipment}</p>
             <p>{building.energy}</p>
-            <button className="btn-outline" onClick={() => setEditing(true)}>
-              {t("Hausdaten bearbeiten")}
-            </button>
           </>
         )}
       </section>
       <PropertyFiles building={building} />
       <section className="assistant-card">
-        <div className="assistant-actions">
+        <div className="assistant-actions section-heading">
           <h2>{t('Wohnungen')} ({assigned.length})</h2>
-          <button type="button" className="btn-outline" disabled={state.busy} aria-expanded={managingUnits} onClick={() => setManagingUnits(!managingUnits)}>{t(managingUnits ? 'Fertig' : 'Zuordnung verwalten')}</button>
+          <button type="button" className="btn-outline" disabled={state.busy} aria-expanded={managingUnits} onClick={() => setManagingUnits(!managingUnits)}>{t(managingUnits ? 'Fertig' : 'Bearbeiten')}</button>
         </div>
         {!managingUnits && <>
           {assigned.map(property => <p className="assistant-row" key={property.id}><Link to={`/properties/${property.id}`}>{property.name}</Link></p>)}
@@ -197,7 +192,7 @@ function BuildingDetails({ id, onSaved }) {
                     )
                   }
                 >
-                  {t("Diesem Haus zuordnen")}
+                  {t("Zuordnen")}
                 </button>
               )}
             </div>
@@ -205,21 +200,18 @@ function BuildingDetails({ id, onSaved }) {
         ))}</>}
       </section>
       <section className="assistant-card">
-        <h2>{t("Nebenkostenabrechnungen")}</h2>
-        <Link className="btn-primary" to={`/buildings/${id}/statements`}>
-          {t("Abrechnungen öffnen")}
-        </Link>
-      </section>
-      <section className="assistant-card">
-        <div className="assistant-actions">
-          <h2>{t('Hauskosten und Leistungszeiträume')}</h2>
-          <button type="button" className="btn-outline" disabled={state.busy} aria-expanded={editingCosts} onClick={() => setEditingCosts(!editingCosts)}>{t(editingCosts ? 'Fertig' : 'Kosten bearbeiten')}</button>
+        <div className="assistant-actions section-heading">
+          <h2>{t('Hauskosten')}</h2>
+          <div className="assistant-actions">
+            <Link className="btn-outline" to={`/buildings/${id}/statements`}>{t('Nebenkostenabrechnungen')}</Link>
+            <button type="button" className="btn-outline" disabled={state.busy} aria-expanded={editingCosts} onClick={() => setEditingCosts(!editingCosts)}>{t(editingCosts ? 'Fertig' : 'Kosten bearbeiten')}</button>
+          </div>
         </div>
         {!editingCosts && <>
           {houseCosts.map(cost => <div className="assistant-row" key={cost.id}>
             <h3>{cost.name}</h3>
-            <p>{Number.isFinite(cost.amount) ? new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format(cost.amount) : t('Noch offen')}</p>
-            {(cost.serviceStart || cost.serviceEnd) && <p className="text-muted">{cost.serviceStart || '…'} – {cost.serviceEnd || '…'}</p>}
+            <p>{Number.isFinite(cost.amount) ? formatCurrency(cost.amount) : t('Noch offen')}</p>
+            {(cost.serviceStart || cost.serviceEnd) && <p className="text-muted">{formatDate(cost.serviceStart) || '…'} – {formatDate(cost.serviceEnd) || '…'}</p>}
           </div>)}
           {!houseCosts.length && <p className="text-muted">{t('Noch keine Hauskosten zugeordnet.')}</p>}
         </>}
@@ -246,12 +238,11 @@ function BuildingDetails({ id, onSaved }) {
               .filter((cost) => !cost.buildingId)
               .map((cost) => (
                 <option key={cost.id} value={cost.id}>
-                  {cost.name} · {cost.amount} €
+                  {cost.name} · {formatCurrency(cost.amount)}
                 </option>
               ))}
           </select>
         </label></>}
-        <Link to="/costs">{t("Kosten erfassen und Belege zuordnen")}</Link>
       </section>
     </div>
   );
@@ -272,7 +263,7 @@ function HouseCost({ cost, onSave }) {
       }}
     >
       <h3>
-        {cost.name} · {cost.amount} €
+        {cost.name} · {formatCurrency(cost.amount)}
       </h3>
       <div className="assistant-grid">
         <Field
@@ -293,7 +284,7 @@ function HouseCost({ cost, onSave }) {
           onChange={(costCategory) => setForm({ ...form, costCategory })}
         />
       </div>
-      <button className="btn-outline">{t("Zeitraum speichern")}</button>
+      <div className="form-actions"><button className="btn-primary">{t("Speichern")}</button></div>
     </form>
   );
 }

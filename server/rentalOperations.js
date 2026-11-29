@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { APPLICATION_STATUSES, RENTAL_PHASES, leaseStatus, overlaps, rentalError, validDate, textValue, moneyCents, unlinkedTenants } from '../src/domain/rentals.js';
+import { withLocalCreationReceipt } from './creationReceipts.js';
+import { applicantParty, assertStageChange, stageOf, validateStage } from '../src/domain/applicantData.js';
 
 export function localToday() {
     return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 }
 
-export function createRentalService(db) {
+export function createRentalService(db, creation = null) {
     const findProperty = (data, id) => {
         const property = data.properties.find(p => p.id === id);
         if (!property) throw rentalError('Wohnung nicht gefunden.', 404);
@@ -30,7 +32,7 @@ export function createRentalService(db) {
             const draft = structuredClone(data);
             draft.rentals ||= [];
             draft.leases ||= [];
-            result = action(draft);
+            result = withLocalCreationReceipt(draft, creation, () => action(draft));
             Object.assign(data, draft);
         });
         return result;
@@ -76,24 +78,36 @@ export function createRentalService(db) {
         return rental;
     });
 
-    function applicationFields(input) {
+    function applicationFields(input, previous) {
+        if (!input || typeof input !== 'object') throw rentalError('Ein JSON-Objekt ist erforderlich.');
         if (!Array.isArray(input.parties) || !input.parties.length || input.parties.length > 10) throw rentalError('Eine bis zehn Vertragsparteien angeben.');
+        const status = enumValue(input.status || 'New', APPLICATION_STATUSES, 'Bewerbung');
+        const stage = input.stage === undefined ? stageOf(previous) : validateStage(input.stage);
+        if (previous) assertStageChange({ ...previous, status }, stage);
+        else if (stage !== 'viewing') throw rentalError('Neue Bewerbungen beginnen mit der Besichtigung.');
+        // Party ids are stable person references; legacy parties get their positional id persisted.
+        const known = new Map((previous?.parties || []).map((party, index) => [party.id || `${previous.id}:${index}`, party]));
+        const legacySameShape = previous && previous.parties.length === input.parties.length && previous.parties.every(party => !party.id);
+        const parties = input.parties.map((party, index) => {
+            const id = party?.id ?? (legacySameShape ? `${previous.id}:${index}` : undefined);
+            const existing = typeof id === 'string' ? known.get(id) : undefined;
+            if (party?.id !== undefined && !existing) throw rentalError('Vertragspartei nicht gefunden.', 404);
+            return { ...applicantParty(party, stage, existing || {}), id: existing ? id : randomUUID() };
+        });
         return {
-            parties: input.parties.map(p => ({ name: textValue(p?.name, 'Name', true, 200), email: textValue(p?.email, 'E-Mail', false, 250), phone: textValue(p?.phone, 'Telefon', false, 100) })),
-            inquiry: textValue(input.inquiry, 'Anfrage'), notes: textValue(input.notes, 'Notizen'),
-            status: enumValue(input.status || 'New', APPLICATION_STATUSES, 'Bewerbung'),
+            parties, stage, inquiry: textValue(input.inquiry, 'Anfrage'), notes: textValue(input.notes, 'Notizen'), status,
+            closedAt: ['Withdrawn', 'Rejected'].includes(status) ? previous?.closedAt || localToday() : null,
         };
     }
     const saveApplication = (rentalId, applicationId, input) => transact(data => {
         const rental = findRental(data, rentalId);
-        const fields = applicationFields(input);
         let application;
         if (applicationId) {
             application = rental.applications.find(a => a.id === applicationId);
             if (!application) throw rentalError('Bewerbung nicht gefunden.', 404);
-            Object.assign(application, fields);
+            Object.assign(application, applicationFields(input, application));
         } else {
-            application = { id: randomUUID(), ...fields };
+            application = { id: randomUUID(), ...applicationFields(input, null) };
             rental.applications.push(application);
         }
         if (['Withdrawn', 'Rejected'].includes(application.status) && rental.selectedApplicationId === application.id) rental.selectedApplicationId = null;
@@ -161,9 +175,11 @@ export function createRentalService(db) {
         if (!application || ['Withdrawn', 'Rejected'].includes(application.status)) throw rentalError('Zuerst eine aktive Bewerbung auswählen.');
         const contractDocumentId = input.contractDocumentId ? signedDocument(data, input.contractDocumentId, rental.propertyId) : null;
         const fields = leaseFields(input);
-        const parties = application.parties.map(p => ({ ...p, id: randomUUID(), paymentHistory: [] }));
+        // Only contact data becomes tenant data; phase details and proofs stay with the application.
+        const parties = application.parties.map((p, index) => ({ name: p.name, email: p.email || '', phone: p.phone || '', id: randomUUID(), paymentHistory: [],
+            sourcePersonRef: `applicant:${id}:${application.id}:${p.id || `${application.id}:${index}`}` }));
         const lease = { id: randomUUID(), rentalId: id, propertyId: rental.propertyId, tenantIds: parties.map(p => p.id), ...fields, contractDocumentId,
-            partySnapshot: structuredClone(application.parties), source: 'rental', createdAt: new Date().toISOString() };
+            partySnapshot: application.parties.map(p => ({ name: p.name, email: p.email || '', phone: p.phone || '' })), source: 'rental', createdAt: new Date().toISOString() };
         assertNoOverlap(data, lease);
         data.tenants.push(...parties);
         data.leases.push(lease);

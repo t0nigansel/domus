@@ -6,10 +6,13 @@ import { useFileWorkspace } from '../hooks/domain/useFileWorkspace';
 import { fileService } from '../db/services/fileService';
 import { splitDocumentName, documentInUploadRange, DOCUMENT_CATEGORIES as categories } from '../domain/documents';
 import { List, ListRow, ListEmpty, Badge } from '../components/common';
+import { formatDate } from '../utils/format';
 import './DocumentWorkspace.css';
 
 
-export default function DocumentWorkspace({ propertyId = '', buildingId = '', showFiles = true, showControls = true, categoryFilter = 'All', searchTerm = '', gallery = false, uploadedFrom = '', uploadedTo = '' }) {
+const SERVICE_PERIOD_CATEGORIES = ['Invoices', 'Statements'];
+
+export default function DocumentWorkspace({ propertyId = '', buildingId = '', showFiles = true, showControls = true, categoryFilter = 'All', searchTerm = '', gallery = false, uploadedFrom = '', uploadedTo = '', onResetFilters }) {
     const { t } = useTranslation();
     const { documents, properties, refreshDocuments } = useData();
     const workspace = useFileWorkspace(refreshDocuments);
@@ -60,7 +63,10 @@ export default function DocumentWorkspace({ propertyId = '', buildingId = '', sh
             </div>)}
         </div>}
         {showFiles && (files.length === 0
-            ? <ListEmpty icon={<FolderOpen size={40} />}>{t("Noch keine Dateien zugeordnet.")}</ListEmpty>
+            ? <ListEmpty icon={<FolderOpen size={40} />}
+                action={onResetFilters && <button type="button" className="btn-outline" onClick={onResetFilters}>{t('Filter zurücksetzen')}</button>}>
+                {t(searchTerm ? 'Keine Dateien für diese Suche gefunden.' : onResetFilters ? 'Keine Dateien für diese Filter gefunden.' : 'Noch keine Dateien zugeordnet.')}
+            </ListEmpty>
             : gallery ? <div className="property-photo-gallery">
                 {files.map(file => <article key={file.id} className="property-photo">
                     {file.hasFile && <a href={fileService.url(file.id, true)} target="_blank" rel="noreferrer">{file.type === 'image' ? <img src={fileService.url(file.id, true)} alt={file.caption || file.name} loading="lazy" /> : <span>{file.name}</span>}</a>}
@@ -96,7 +102,7 @@ function DocumentRow({ file, properties, showProperty, fixedAssignment, busy, ex
     const subtitle = [
         t(categories[file.category] || file.category),
         showProperty && (propertyName || t(file.buildingId ? 'Hausunterlage' : "Ohne Wohnungszuordnung")),
-        file.date,
+        formatDate(file.date),
     ].filter(Boolean).join(' · ');
 
     return <ListRow
@@ -125,6 +131,9 @@ function DocumentEditor({ file, properties, fixedAssignment = false, busy, onSav
     const [values, setValues] = useState({ name: base, propertyId: file.propertyId || '', buildingId: file.buildingId || null, category: file.category || 'Misc', caption: file.caption || '', position: file.position || 0, published: file.published || false, cover: file.cover || false, serviceStart: file.serviceStart || '', serviceEnd: file.serviceEnd || '', documentType: file.documentType || '' });
     const change = (key, value) => setValues(previous => ({ ...previous, [key]: value }));
     const id = (name) => `doc-${file.id}-${name}`;
+    const isImage = file.type === 'image';
+    // Leistungszeitraum nur bei Belegen (Rechnungen, Abrechnungen); vorhandene Werte bleiben sichtbar.
+    const showServicePeriod = import.meta.env.MODE === 'cloud' && (SERVICE_PERIOD_CATEGORIES.includes(values.category) || !!(values.serviceStart || values.serviceEnd || values.documentType));
 
     return <div className="document-editor">
         {file.hasFile ? <div className="document-preview">
@@ -160,21 +169,23 @@ function DocumentEditor({ file, properties, fixedAssignment = false, busy, onSav
                     </select>
                 </div>
             </div>
-            {import.meta.env.MODE === 'cloud' && <div className="form-row"><div className="form-group"><label htmlFor={id('service-start')}>{t('Leistungsbeginn')}</label><input id={id('service-start')} className="edit-input" type="date" value={values.serviceStart} onChange={e=>change('serviceStart',e.target.value)}/></div><div className="form-group"><label htmlFor={id('service-end')}>{t('Leistungsende')}</label><input id={id('service-end')} className="edit-input" type="date" min={values.serviceStart||undefined} value={values.serviceEnd} onChange={e=>change('serviceEnd',e.target.value)}/></div><div className="form-group"><label htmlFor={id('document-type')}>{t('Dokumenttyp')}</label><input id={id('document-type')} className="edit-input" value={values.documentType} onChange={e=>change('documentType',e.target.value)}/></div></div>}
-            <div className="form-row">
-                <div className="form-group" style={{ flex: 3 }}>
-                    <label htmlFor={id('caption')}>{t("Raum / Beschreibung")}</label>
-                    <input id={id('caption')} className="edit-input" maxLength={2000} value={values.caption} onChange={e => change('caption', e.target.value)} />
+            {showServicePeriod && <div className="form-row"><div className="form-group"><label htmlFor={id('service-start')}>{t('Leistungsbeginn')}</label><input id={id('service-start')} className="edit-input" type="date" value={values.serviceStart} onChange={e=>change('serviceStart',e.target.value)}/></div><div className="form-group"><label htmlFor={id('service-end')}>{t('Leistungsende')}</label><input id={id('service-end')} className="edit-input" type="date" min={values.serviceStart||undefined} value={values.serviceEnd} onChange={e=>change('serviceEnd',e.target.value)}/></div><div className="form-group"><label htmlFor={id('document-type')}>{t('Dokumenttyp')}</label><input id={id('document-type')} className="edit-input" value={values.documentType} onChange={e=>change('documentType',e.target.value)}/></div></div>}
+            {isImage && <>
+                <div className="form-row">
+                    <div className="form-group" style={{ flex: 3 }}>
+                        <label htmlFor={id('caption')}>{t("Raum / Beschreibung")}</label>
+                        <input id={id('caption')} className="edit-input" maxLength={2000} value={values.caption} onChange={e => change('caption', e.target.value)} />
+                    </div>
+                    <div className="form-group" style={{ flex: 1 }}>
+                        <label htmlFor={id('position')}>{t("Reihenfolge")}</label>
+                        <input id={id('position')} className="edit-input" type="number" min="0" step="1" required value={values.position} onChange={e => change('position', Number(e.target.value))} />
+                    </div>
                 </div>
-                <div className="form-group" style={{ flex: 1 }}>
-                    <label htmlFor={id('position')}>{t("Reihenfolge")}</label>
-                    <input id={id('position')} className="edit-input" type="number" min="0" step="1" required value={values.position} onChange={e => change('position', Number(e.target.value))} />
+                <div className="form-row file-checkboxes">
+                    <label className="file-checkbox"><input type="checkbox" checked={values.published} onChange={e => change('published', e.target.checked)} />{t("Für Inserate freigegeben")}</label>
+                    <label className="file-checkbox"><input type="checkbox" checked={values.cover} onChange={e => change('cover', e.target.checked)} />{t("Als Titelbild verwenden")}</label>
                 </div>
-            </div>
-            <div className="form-row file-checkboxes">
-                <label className="file-checkbox"><input type="checkbox" checked={values.published} onChange={e => change('published', e.target.checked)} />{t("Für Inserate freigegeben")}</label>
-                {file.type === 'image' && <label className="file-checkbox"><input type="checkbox" checked={values.cover} onChange={e => change('cover', e.target.checked)} />{t("Als Titelbild verwenden")}</label>}
-            </div>
+            </>}
             <div className="form-actions">
                 <button className="btn-primary small" disabled={busy}>{t("Speichern")}</button>
                 <button type="button" className="btn-outline small" onClick={onClose}>{t("Cancel")}</button>

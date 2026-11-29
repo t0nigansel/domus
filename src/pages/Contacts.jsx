@@ -106,7 +106,7 @@ export const ContactAddPanel = ({ isOpen, onClose, children }) => {
                 <form onSubmit={handleAddSubmit}>
                     <ContactFields data={newContactData} onChange={handleNewChange} idPrefix="new-contact" />
                     <div className="form-actions">
-                        <button type="submit" className="btn-primary small">{t("Save Contact")}</button>
+                        <button type="submit" className="btn-primary small">{t("Save")}</button>
                         <button type="button" className="btn-outline small" onClick={() => setIsAddingContact(false)}>{t("Cancel")}</button>
                     </div>
                 </form>
@@ -187,7 +187,7 @@ export const ContactList = () => {
                                     <form onSubmit={(e) => handleInlineSave(e, contact.id)}>
                                         <ContactFields data={editFormData} onChange={handleEditFormChange} idPrefix={`contact-${contact.id}`} />
                                         <div className="form-actions">
-                                            <button type="submit" className="btn-primary small">{t("Save Changes")}</button>
+                                            <button type="submit" className="btn-primary small">{t("Save")}</button>
                                             <button type="button" className="btn-outline small" onClick={() => setExpandedContactId(null)}>{t("Cancel")}</button>
                                             <button
                                                 type="button"

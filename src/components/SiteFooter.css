@@ -20,7 +20,6 @@
 .site-footer a:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 4px; border-radius: 2px; }
 .release-version { white-space: nowrap; }
 .app-content:has(.layout) + .site-footer { margin-left: var(--sidebar-width); }
-.app-content:has(.cloud-welcome) + .site-footer { background: #0f1117; color: #9a9fb2; border-color: #272b37; }
 @media (max-width: 700px) {
-    .app-content:has(.layout) + .site-footer { margin-left: 0; }
+    .app-content:has(.layout) + .site-footer { margin-left: 0; padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
 }

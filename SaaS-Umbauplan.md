@@ -4,6 +4,13 @@ Stand 12.11.2026. Die Cloud-Anwendung ist für den ersten Eigentümerzugang bere
 
 Architektur ist Cloudflare Workers für Oberfläche und API, verwaltetes PostgreSQL über Hyperdrive und private Dateien in R2. PostgreSQL wird bei Neon betrieben. Der E-Mail-Versand läuft vorläufig über Cloudflare Email Service mit der Faktio-Absenderdomain. Die folgenden Phasen enthalten auch die noch offenen Anforderungen für einen erweiterten Pilotbetrieb.
 
+> Historischer Umbauplan: Die folgenden Phasen und Checkboxen sind kein aktueller
+> Abnahmebericht. Seitdem wurden öffentliche Registrierung, Kontoexport/-löschung,
+> KI-Aufträge und Hauskosten implementiert. Der aktuelle Aufbau und ausführbare
+> Prüfungen stehen in README.md, offene Datenschutz-/Vertragsnachweise in
+> legal/BETRIEBSDATENSCHUTZ.md. Implementierung und nachgewiesener Betrieb sind
+> getrennt zu bewerten.
+
 ## 1. Geprüfter Ist-Stand
 
 | Bereich | Stand im Repository | Noch erforderlich |

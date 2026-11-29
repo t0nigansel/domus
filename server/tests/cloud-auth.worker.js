@@ -11,7 +11,7 @@ const options = authOptions({
     BETTER_AUTH_SECRET: 'domus-runtime-test-secret-at-least-thirty-two-characters',
     PILOT_EMAILS: 'invited@example.invalid',
 }, memoryAdapter(database), async () => {});
-const auth = betterAuth({ ...options, rateLimit: { enabled: false }, logger: { disabled: true } });
+const auth = betterAuth({ ...options, rateLimit: { enabled: false, storage: 'database' }, logger: { disabled: true } });
 
 export default { fetch: request => auth.handler(new Request(
     `http://localhost:8787${new URL(request.url).pathname}`, request,

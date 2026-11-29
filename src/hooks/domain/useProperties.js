@@ -37,7 +37,7 @@ export const useProperties = () => {
     const addProperty = async (property) => {
         try {
             const created = await propertyService.create(property);
-            setProperties(prev => [...prev, created]);
+            setProperties(prev => [...prev.filter(item => item.id !== created.id), created]);
             return created;
         } catch (err) {
             console.error('Failed to add property:', err);

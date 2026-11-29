@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import baseMessages from './messages.json';
 import assistantMessages from './assistants.json';
-const messages={...baseMessages,...assistantMessages};
+import welcomeMessages from './welcome.json';
+import privacyMessages from './privacy.json';
+const messages={...baseMessages,...assistantMessages,...welcomeMessages,...privacyMessages};
 
 const listeners = new Set();
 const savedLanguage = typeof localStorage === 'undefined' ? null : localStorage.getItem('domus-language');

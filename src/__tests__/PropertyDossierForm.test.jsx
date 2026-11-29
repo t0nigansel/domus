@@ -18,7 +18,7 @@ describe('Editable apartment dossier', () => {
             ['Kaltmiete (€ / Monat)', '700.50'], ['Nebenkosten (€ / Monat)', '180'],
             ['Wohnfläche (m²)', '67.76'], ['Zustand', 'Renovated'], ['Haustiere', 'Eine Katze'],
         ]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
-        fireEvent.click(screen.getByRole('button', { name: 'Stammdaten speichern' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Stammdaten gespeichert.'));
         expect(updateProperty).toHaveBeenCalledWith('p1', expect.objectContaining({ tenantName: 'Neue Mieterin', moveInDate: '2026-10-01', coldRent: 700.5, nebenkosten: 180, size: 67.76, condition: 'Renovated', pets: 'Eine Katze' }));
     });
@@ -28,7 +28,7 @@ describe('Editable apartment dossier', () => {
         render(<PropertyDossier property={{ id: 'p1', name: 'Wohnung', status: 'Occupied' }} />);
         fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }));
         fireEvent.change(screen.getByLabelText('Mieter'), { target: { value: 'Neue Mieterin' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Stammdaten speichern' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Speichern fehlgeschlagen'));
         expect(screen.getByLabelText('Mieter')).toHaveValue('Neue Mieterin');
         expect(screen.queryByRole('status')).not.toBeInTheDocument();

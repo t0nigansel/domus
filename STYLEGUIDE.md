@@ -1,9 +1,9 @@
-# Zuloni Styleguide
+# Domus Styleguide
 
-Stand: 15. November 2026. Grundlage: `6b01ec8`; die anschließend lokal
+Stand: 16. November 2026. Grundlage: `6b01ec8`; die anschließend lokal
 umgesetzte UI-Vereinheitlichung ist in den folgenden Regeln berücksichtigt.
 
-Dieser Guide beschreibt das Erscheinungsbild und das Verhalten von Zuloni. Er
+Dieser Guide beschreibt das Erscheinungsbild und das Verhalten von Domus. Er
 verbindet den aktuellen Stil mit den bereits gewünschten UI-Regeln. Neue Masken
 und Änderungen sollen dieselben Muster verwenden. Einzelne bestehende
 Abweichungen sind keine neuen Designregeln und werden bei der Überarbeitung
@@ -42,7 +42,7 @@ erreichbar; Minimalismus darf sie nicht hinter unnötigen Klicks verstecken.
   der Übersicht öffnen.
 
 Die Palette ist im bestehenden Code aus der Faktio-Palette abgeleitet. Die
-sichtbare Produktmarke bleibt Zuloni.
+sichtbare Produktmarke bleibt Domus.
 
 ## Farben
 
@@ -118,6 +118,20 @@ Innenabstand. Die Desktop-Seitenleiste verwendet aktuell 260 px. Bis 700 px
 Viewportbreite wechselt sie in die obere Navigation; der Inhalt hat dann keinen
 linken Seitenleistenabstand.
 
+Alle Anwendungsseiten beginnen direkt am Hauptinhalt neben der Seitenleiste,
+mit demselben Innenabstand. `page-container` ist links ausgerichtet (`margin: 0`),
+auch auf breiten Bildschirmen. Detailseiten bekommen keinen schmaleren,
+separat zentrierten Container. Aufklappen, Tabwechsel und längere Inhalte dürfen
+die linke Inhaltskante nicht verschieben. Der Platz für den Scrollbalken bleibt stabil.
+
+Die öffentliche Startseite darf separat zentriert sein. Sie erklärt Zielgruppe
+und vorhandene Funktionen, kennzeichnet Beispieldaten und führt eindeutig zu
+Registrierung bzw. Anmeldung. Unfertige Funktionen werden nicht als verfügbar
+beworben; KI-Kosten und persönliche API-Schlüssel werden verständlich benannt.
+Neue Konten erhalten in der Übersicht eine Einrichtungshilfe auf Grundlage
+bereits vorhandener Daten: erste Wohnung, Unterlagen und optional Mietverhältnis.
+Die Hilfe entfällt, sobald eine Wohnung und mindestens ein Dokument vorhanden sind.
+
 Der Seitenkopf verwendet `PageHeader`: Titel links, Hauptaktion rechts. Das
 Verhältnis von Titel und Aktion soll über die Hauptmasken gleich bleiben.
 Buttons neben Abschnittsüberschriften sind vertikal mittig ausgerichtet;
@@ -132,6 +146,9 @@ Für Übersichten von Häusern und Wohnungen gilt:
 - Der Benutzer bleibt in derselben Übersicht. Titel, Seitenbreite und übrige
   Einträge bleiben erhalten; beim Aufklappen entsteht kein seitlicher Versatz.
 - Im Haus-/Wohnungsbereich ist jeweils nur ein Haus oder eine Wohnung geöffnet.
+- Die Listen für Wohnungen und Häuser erscheinen als gleichwertige Ansichten
+  unter dem gemeinsamen Seitentitel. Der Ansichtswechsel bleibt per URL erhalten;
+  die passende Anlegen-Aktion steht im Seitenkopf.
 - Direkte URLs öffnen den passenden Eintrag in dieser Übersicht.
 - Browser-Zurück und erneutes Laden stellen die Auswahl anhand der URL wieder her.
 - Untergeordnete Aufgaben dürfen eine eigene Seite haben, etwa das Erstellen
@@ -179,7 +196,7 @@ bereits gewählter Filter bleibt zum Zurücksetzen sichtbar, auch wenn er keine
 Treffer mehr hat. Upload-Bereiche besitzen eine sichtbare Schließen-Aktion.
 
 Im Haus sind Wohnungszuordnungen und Kosten zunächst als Informationen sichtbar.
-„Zuordnung verwalten“ und „Kosten bearbeiten“ öffnen die Verwaltungsfelder;
+„Bearbeiten“ im Wohnungsabschnitt und „Kosten bearbeiten“ öffnen die Verwaltungsfelder;
 „Fertig“ schließt diese wieder. Zuordnungen werden bei ihrer Änderung unmittelbar
 gespeichert; die Kostenzeiträume besitzen weiterhin eigene Speichern-Aktionen.
 
@@ -200,7 +217,7 @@ gespeichert; die Kostenzeiträume besitzen weiterhin eigene Speichern-Aktionen.
 - Optionale Angaben dürfen das Speichern nicht blockieren. Pflichtangaben
   müssen verständlich benannt sein; ungültige Eingaben bleiben prüfbar.
 - „Speichern“ ist die normale Beschriftung für das Speichern eines Formulars.
-  Eine konkrete andere Aktion erhält ein konkretes Verb, etwa „Haus anlegen“.
+  Neue Einträge werden mit „Anlegen“ begonnen. Der sichtbare Kontext benennt das Objekt.
 - Primäre Aktion und Abbrechen stehen zusammen am Formularende. Während des
   Speicherns werden Mehrfachaufrufe verhindert; Fehler erscheinen sichtbar am
   betroffenen Formular. Erfolg muss erkennbar sein.
@@ -209,6 +226,53 @@ gespeichert; die Kostenzeiträume besitzen weiterhin eigene Speichern-Aktionen.
   Abbrechen verwirft den geöffneten Hausentwurf.
 - Eine zusätzliche Ebene wie „Weitere Aktionen“ wird weggelassen, wenn sie
   lediglich eine einzige bereits eindeutig benannte Aufklappaktion enthält.
+
+### Verbindliche Buttonlabels und Platzierung
+
+Labels sind kurz, konkret und möglichst ein bis drei Wörter lang. Derselbe Vorgang
+verwendet überall dasselbe Verb. Objektbezeichnungen entfallen, wenn Seitentitel,
+Abschnitt oder Formular das Ziel bereits eindeutig benennen. Bei mehreren gleich
+benannten Aktionen bleibt jeder Button im zugehörigen Abschnitt.
+
+| Aktion | Beschriftung |
+| --- | --- |
+| Neuen Datensatz beginnen | Anlegen |
+| Datei oder weiteren Bestandteil hinzufügen | Hinzufügen; bei Bedarf „Partei hinzufügen“ oder „Position hinzufügen“ |
+| Vorhandene Angaben bearbeiten | Bearbeiten |
+| Formular speichern | Speichern |
+| Formular verwerfen | Abbrechen |
+| Ansicht oder Uploadbereich schließen | Schließen |
+| Bearbeitung mit unmittelbarem Speichern beenden | Fertig |
+| Nächster sichtbarer Schritt | Weiter |
+| Anliegen abschließen | Erledigen |
+| Hauszuordnung herstellen / lösen | Zuordnen / Zuordnung entfernen |
+| Passwort-Link / erneuten Bestätigungslink senden | Link anfordern / Link erneut senden |
+| Entwurf vor einer getrennten Freigabe speichern | Entwurf speichern |
+| Exposé / Abrechnung abschließen | Exposé freigeben / Abrechnungen freigeben |
+| Kontolöschung öffnen / endgültig ausführen | Konto löschen … / Konto endgültig löschen |
+
+„Bestandsvertrag bestätigen“ bleibt als fachlich besondere Aktion erhalten.
+„Übernehmen“ bei Kosten erzeugt eine sichtbar als „Ungeprüft“ gekennzeichnete Position.
+Bei Freigaben erklärt ein kurzer Hinweis, dass dabei die PDFs erstellt werden.
+Folgenreiche Aktionen werden nicht auf ein allgemeines „OK“ oder „Speichern“ verkürzt.
+Die englische Oberfläche übernimmt dieselben Bedeutungen und Kürzungsregeln.
+
+- **Seitenkopf:** Hauptaktion rechts neben dem Titel, über `PageHeader`.
+- **Abschnittskopf:** Bearbeiten oder Fertig rechts, vertikal mittig zur Überschrift;
+  gemeinsame Klasse `section-heading`. Bei Platzmangel darf die Aktion umbrechen.
+- **Formularende:** Aktionen links in einer gemeinsamen Zeile, Hauptaktion zuerst,
+  danach Abbrechen. `form-actions` sorgt für 8 px Abstand und Umbruch auf Mobilgeräten.
+  Dieses Muster gilt auch für Bestätigungsdialoge. Weitere Aktionen folgen danach.
+- **Freigabe:** Freigabe zuerst als primärer Button, danach „Entwurf speichern“ als
+  sekundärer Button. Unwiderrufliches Löschen verwendet `btn-danger`.
+- **Gestaltung:** `btn-primary`, `btn-outline`, `btn-danger` und `btn-secondary`
+  verwenden dieselbe Schriftgröße von 0.875rem, mindestens 44 px Höhe, 8/24 px
+  Innenabstand und `--radius-md`. Bestehende `small`-Varianten verkleinern diese
+  Aktionsbuttons nicht mehr. Textaktionen bleiben zurückhaltend, aber mindestens
+  44 px hoch. Navigation, Filter und reine Icon-Aktionen behalten ihre eigene Rolle.
+- **Bedienbarkeit:** Sichtbarer Tastaturfokus, erkennbarer deaktivierter Zustand,
+  keine Worttrennung in Labels. Aufklapp-Pfeile heißen zugänglich „Aufklappen“ bzw.
+  „Zuklappen“, nicht „Bearbeiten“.
 
 Im Mietverhältnis ist bei ausgewählter Vertragspartei nur der Mietbeginn
 erforderlich. Vertragsdatei, Geldbeträge und weitere Angaben können später

@@ -4,6 +4,7 @@
 Responsible for landlord domain logic and invariants.
 
 ## Owned Concepts
+- Building / House
 - Property
 - Unit / Flat
 - Tenant
@@ -23,9 +24,11 @@ Responsible for landlord domain logic and invariants.
 
 ## Invariants
 - A tenant may have at most one active lease
-- A property can have multiple units
+- A building can contain multiple properties (units / flats)
 - Rent is always monthly
-- Costs are yearly and allocated per unit
+- Costs can be one-off, monthly or yearly; recurrence does not create future entries automatically
+- Costs can belong to a whole building without tenant or unit assignments
+- Allocation to tenants/units requires an explicit allocation basis; do not infer it from recurrence
 
 ## Allowed
 - Pure functions

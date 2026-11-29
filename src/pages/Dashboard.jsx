@@ -1,9 +1,13 @@
+import { safeHref } from '../utils/safeHref';
 import { useTranslation } from '../i18n';
 import React, { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Wallet, Home, AlertCircle, CheckCircle, Paperclip, File, Trash2 } from 'lucide-react';
 import StatCard from '../components/StatCard';
+import GettingStarted from '../components/GettingStarted';
+import { PageHeader } from '../components/common';
 import { useData } from '../context/DataContext';
+import { formatDate, formatCurrency } from '../utils/format';
 import './Dashboard.css';
 
 const Dashboard = () => {
@@ -24,7 +28,7 @@ const Dashboard = () => {
         const totalRevenue = rentedProperties
             .reduce((sum, p) => sum + (p.coldRent + p.nebenkosten), 0);
 
-        const occupancyRate = Math.round((occupied / totalProperties) * 100);
+        const occupancyRate = totalProperties ? Math.round((occupied / totalProperties) * 100) : 0;
 
         return {
             revenue: revenueIncomplete ? null : totalRevenue,
@@ -37,11 +41,15 @@ const Dashboard = () => {
 
     const [expandedIssueId, setExpandedIssueId] = React.useState(null);
     const [editFormData, setEditFormData] = React.useState({});
+    const [issueBusy, setIssueBusy] = React.useState(false);
+    const [issueError, setIssueError] = React.useState('');
     const { updateIssue, resolveIssue } = useData();
 
     const activeIssues = issues.filter(i => i.status !== 'Closed').slice(0, 5);
 
     const handleIssueClick = (issue) => {
+        if (issueBusy) return;
+        setIssueError('');
         if (expandedIssueId === issue.id) {
             setExpandedIssueId(null);
         } else {
@@ -55,16 +63,24 @@ const Dashboard = () => {
         setEditFormData(prev => ({ ...prev, [name]: value }));
     };
 
-    const handleSave = (e) => {
+    const handleSave = async (e) => {
         e.stopPropagation();
-        updateIssue(expandedIssueId, editFormData);
-        setExpandedIssueId(null);
+        setIssueBusy(true); setIssueError('');
+        try {
+            await updateIssue(expandedIssueId, editFormData);
+            setExpandedIssueId(null);
+        } catch (error) { setIssueError(error.message); }
+        finally { setIssueBusy(false); }
     };
 
-    const handleResolve = (e) => {
+    const handleResolve = async (e) => {
         e.stopPropagation();
-        resolveIssue(expandedIssueId);
-        setExpandedIssueId(null);
+        setIssueBusy(true); setIssueError('');
+        try {
+            await resolveIssue(expandedIssueId);
+            setExpandedIssueId(null);
+        } catch (error) { setIssueError(error.message); }
+        finally { setIssueBusy(false); }
     }
 
     const fileInputRef = React.useRef(null);
@@ -86,20 +102,18 @@ const Dashboard = () => {
     };
 
     return (
-        <div className="dashboard-container">
-            <header className="dashboard-header">
-                <h1 className="dashboard-title">{t("Dashboard")}</h1>
-            </header>
+        <div className="page-container dashboard-container">
+            <PageHeader title="Dashboard" />
+            <GettingStarted />
 
-            <section className="stats-grid">
-                <StatCard title={t("Total Revenue")} value={stats.revenue === null ? t('Angaben fehlen') : `€${stats.revenue}`} icon={Wallet} color="primary" />
-                <StatCard title={t("Occupancy Rate")} value={`${stats.occupancy}%`} icon={CheckCircle} color="success" trend={t('{count} total units', { count: stats.total })} />
+            {properties.length > 0 && <section className="stats-grid">
+                <StatCard title={t("Monatliche Soll-Gesamtmiete")} value={stats.revenue === null ? t('Angaben fehlen') : formatCurrency(stats.revenue, { decimals: Number.isInteger(stats.revenue) ? 0 : 2 })} icon={Wallet} color="primary" />
+                <StatCard title={t("Occupancy Rate")} value={`${stats.occupancy}%`} icon={CheckCircle} color="success" />
                 <StatCard
                     title={t("Open Issues")}
                     value={stats.issues}
                     icon={AlertCircle}
                     color="warning"
-                    trend="Requires attention"
                     onClick={() => navigate('/issues')}
                     style={{ cursor: 'pointer' }}
                 />
@@ -108,13 +122,12 @@ const Dashboard = () => {
                     value={stats.total}
                     icon={Home}
                     color="primary"
-                    trend="Portfolio size"
                     onClick={() => navigate('/properties')}
                     style={{ cursor: 'pointer' }}
                 />
-            </section>
+            </section>}
 
-            <div className="dashboard-content">
+            {properties.length > 0 && <div className="dashboard-content">
                 <section className="dashboard-section">
                     <h2>{t("Active Issues")}</h2>
                     {activeIssues.length > 0 ? (
@@ -127,19 +140,19 @@ const Dashboard = () => {
                                     <div
                                         key={issue.id}
                                         className={`issue-item ${isExpanded ? 'expanded' : ''}`}
-                                        onClick={() => handleIssueClick(issue)}
                                     >
                                         <div className="issue-summary">
                                             <div className="issue-icon-wrapper">
                                                 <AlertCircle size={20} color="var(--color-warning)" />
                                             </div>
                                             <div className="issue-info">
-                                                <h4>{issue.title}</h4>
+                                                <h4><Link to={`/issues?issue=${encodeURIComponent(issue.id)}`}>{issue.title}</Link></h4>
                                                 <p className="issue-meta">
-                                                    {relatedProperty ? relatedProperty.name : t("General")}{" "}{t("• Due:")}{" "}{issue.dueDate || t("No Date")}
+                                                    {[relatedProperty ? relatedProperty.name : t("General"), issue.dueDate && `${t("Due:")} ${formatDate(issue.dueDate)}`].filter(Boolean).join(' • ')}
                                                 </p>
                                             </div>
                                             <span className={`priority-badge ${issue.priority?.toLowerCase()}`}>{t(issue.priority)}</span>
+                                            <button type="button" className="btn-text small" aria-expanded={isExpanded} onClick={() => handleIssueClick(issue)}>{t(isExpanded ? 'Schließen' : 'Bearbeiten')}</button>
                                         </div>
 
                                         {isExpanded && (
@@ -200,7 +213,7 @@ const Dashboard = () => {
                                                                 <div key={file.id} className="attachment-item">
                                                                     <div className="file-info">
                                                                         <File size={16} className="text-muted" />
-                                                                        <a href={file.url} className="file-link" target="_blank" rel="noopener noreferrer">{file.name}</a>
+                                                                        <a href={safeHref(file.url)} className="file-link" target="_blank" rel="noopener noreferrer">{file.name}</a>
                                                                     </div>
                                                                     <button className="btn-icon-danger" onClick={(e) => {
                                                                         e.stopPropagation(); // Stop expansion toggle
@@ -220,9 +233,10 @@ const Dashboard = () => {
                                                 </div>
 
                                                 <div className="form-actions">
-                                                    <button className="btn-primary small" onClick={handleSave}>{t("Save")}</button>
-                                                    <button className="btn-outline small" onClick={handleResolve}>{t("Mark Resolved")}</button>
+                                                    <button className="btn-primary small" disabled={issueBusy} onClick={handleSave}>{t("Save")}</button>
+                                                    <button className="btn-outline small" disabled={issueBusy} onClick={handleResolve}>{t("Erledigen")}</button>
                                                 </div>
+                                                {issueError && <p role="alert">{t(issueError)}</p>}
                                             </div>
                                         )}
                                     </div>
@@ -250,10 +264,10 @@ const Dashboard = () => {
                         <button
                             className="btn-action"
                             onClick={() => navigate('/issues', { state: { openAdd: true } })}
-                        >{t("Create Request")}</button>
+                        >{t("Anliegen melden")}</button>
                     </div>
                 </section>
-            </div>
+            </div>}
         </div>
     );
 };

@@ -1,5 +1,6 @@
+import { formatDate } from '../utils/format';
 import { useTranslation } from '../i18n';
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Calendar, CheckCircle, AlertCircle, MinusCircle, Trash2, Plus, Phone, Mail } from 'lucide-react';
 import { useData } from '../context/DataContext';
@@ -9,6 +10,7 @@ import './Tenants.css';
 // Add form for the combined contacts page; `children` renders above the form (type switch).
 export const TenantAddPanel = ({ isOpen, onClose, children }) => {
     const { t } = useTranslation();
+    const formId = useId();
     const { properties, addTenant } = useData();
     const { addToast } = useToast();
     const isAddingTenant = isOpen;
@@ -51,8 +53,9 @@ export const TenantAddPanel = ({ isOpen, onClose, children }) => {
                 <form onSubmit={handleAddSubmit}>
                     <div className="form-row">
                         <div className="form-group" style={{ flex: 1 }}>
-                            <label>{t("Name")}</label>
+                            <label htmlFor={formId + '-name'}>{t("Name")}</label>
                             <input
+                                id={formId + '-name'}
                                 type="text"
                                 required
                                 value={newTenantData.name}
@@ -62,8 +65,9 @@ export const TenantAddPanel = ({ isOpen, onClose, children }) => {
                             />
                         </div>
                         <div className="form-group" style={{ flex: 1 }}>
-                            <label>{t("Email")}</label>
+                            <label htmlFor={formId + '-email'}>{t("Email")}</label>
                             <input
+                                id={formId + '-email'}
                                 type="email"
                                 required
                                 value={newTenantData.email}
@@ -75,8 +79,9 @@ export const TenantAddPanel = ({ isOpen, onClose, children }) => {
                     </div>
                     <div className="form-row">
                         <div className="form-group" style={{ flex: 1 }}>
-                            <label>{t("Phone")}</label>
+                            <label htmlFor={formId + '-phone'}>{t("Phone")}</label>
                             <input
+                                id={formId + '-phone'}
                                 type="tel"
                                 value={newTenantData.phone}
                                 onChange={e => setNewTenantData({ ...newTenantData, phone: e.target.value })}
@@ -85,8 +90,9 @@ export const TenantAddPanel = ({ isOpen, onClose, children }) => {
                             />
                         </div>
                         <div className="form-group" style={{ flex: 1 }}>
-                            <label>{t("Property")}</label>
+                            <label htmlFor={formId + '-property'}>{t("Property")}</label>
                             <select
+                                id={formId + '-property'}
                                 required
                                 value={newTenantData.propertyId}
                                 onChange={e => setNewTenantData({ ...newTenantData, propertyId: e.target.value })}
@@ -101,8 +107,9 @@ export const TenantAddPanel = ({ isOpen, onClose, children }) => {
                     </div>
                     <div className="form-row">
                         <div className="form-group" style={{ flex: 1 }}>
-                            <label>{t("Lease Start")}</label>
+                            <label htmlFor={formId + '-lease-start'}>{t("Lease Start")}</label>
                             <input
+                                id={formId + '-lease-start'}
                                 type="date"
                                 required
                                 value={newTenantData.leaseStart}
@@ -111,8 +118,9 @@ export const TenantAddPanel = ({ isOpen, onClose, children }) => {
                             />
                         </div>
                         <div className="form-group" style={{ flex: 1 }}>
-                            <label>{t("Lease End")}</label>
+                            <label htmlFor={formId + '-lease-end'}>{t("Lease End")}</label>
                             <input
+                                id={formId + '-lease-end'}
                                 type="date"
                                 value={newTenantData.leaseEnd}
                                 onChange={e => setNewTenantData({ ...newTenantData, leaseEnd: e.target.value })}
@@ -121,7 +129,7 @@ export const TenantAddPanel = ({ isOpen, onClose, children }) => {
                         </div>
                     </div>
                     <div className="form-actions">
-                        <button type="submit" className="btn-primary small">{t("Save Tenant")}</button>
+                        <button type="submit" className="btn-primary small">{t("Save")}</button>
                         <button type="button" className="btn-outline small" onClick={() => setIsAddingTenant(false)}>{t("Cancel")}</button>
                     </div>
                 </form>
@@ -215,7 +223,7 @@ export const TenantList = () => {
                                 meta={<>
                                     {tenant.phone && <a className="list-badge" href={`tel:${tenant.phone.replace(/[^\d+]/g, '')}`}><Phone size={14} aria-hidden="true" />{tenant.phone}</a>}
                                     {tenant.email && <a className="list-badge" href={`mailto:${tenant.email}`}><Mail size={14} aria-hidden="true" />{tenant.email}</a>}
-                                    {(tenant.leaseStart || tenant.leaseEnd) && <Badge icon={Calendar}>{tenant.leaseStart || '…'} – {tenant.leaseEnd || t('unbefristet')}</Badge>}
+                                    {(tenant.leaseStart || tenant.leaseEnd) && <Badge icon={Calendar}>{tenant.leaseStart ? formatDate(tenant.leaseStart) : '…'} – {tenant.leaseEnd ? formatDate(tenant.leaseEnd) : t('unbefristet')}</Badge>}
                                 </>}
                             >
                                         <form onSubmit={(e) => handleInlineSave(e, tenant.id)}>
@@ -291,7 +299,7 @@ export const TenantList = () => {
                                                 </div>
                                             </div>
                                             <div className="form-actions">
-                                                <button type="submit" className="btn-primary small">{t("Save Changes")}</button>
+                                                <button type="submit" className="btn-primary small">{t("Save")}</button>
                                                 <button type="button" className="btn-outline small" onClick={() => setExpandedTenantId(null)}>{t("Cancel")}</button>
                                                 <button
                                                     type="button"

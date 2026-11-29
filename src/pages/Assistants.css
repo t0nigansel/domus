@@ -1,15 +1,13 @@
 .assistant-page {
-  max-width: 1100px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.building-section { margin: var(--spacing-lg) 0; min-width: 0; }
-.building-heading { margin-bottom: var(--spacing-md); }
+.building-section { min-width: 0; }
 .building-details-inline { min-width: 0; overflow-wrap: anywhere; }
 .building-details-inline > :first-child { margin-top: 0; }
 .building-details-inline > :last-child { margin-bottom: 0; }
 .building-details-inline .property-photo-caption button { flex-shrink: 0; }
-.assistant-page h1 {
+.assistant-page h1:not(.page-title) {
   font-size: clamp(1.5rem, 4vw, 2rem);
   line-height: 1.2;
   margin-bottom: var(--spacing-lg);
@@ -28,7 +26,8 @@
 }
 .assistant-card h2 {
   margin: 0 0 16px;
-  font-size: 1.2rem;
+  font-size: 1.125rem;
+  color: var(--color-text-main);
 }
 .assistant-grid {
   display: grid;
@@ -60,12 +59,14 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--spacing-sm);
   margin: 16px 0;
 }
 .assistant-actions > h2 {
   margin-bottom: 0;
 }
+.assistant-actions.section-heading { margin-top: 0; gap: var(--spacing-md); }
+.assistant-card .section-heading > :is(h2, h3) { margin: 0; }
 .assistant-notice {
   padding: 14px;
   border: 1px solid var(--color-border);

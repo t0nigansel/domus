@@ -62,7 +62,7 @@ describe('Apartments in the shared overview', () => {
         const section = within(apartment).getByRole('region', { name: 'Heizung und Energie' });
         fireEvent.click(within(section).getByRole('button', { name: 'Bearbeiten' }));
         fireEvent.change(within(section).getByLabelText('Heizungsart'), { target: { value: 'Fernwärme' } });
-        fireEvent.click(within(section).getByRole('button', { name: 'Stammdaten speichern' }));
+        fireEvent.click(within(section).getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(data.updateProperty).toHaveBeenCalledWith('p2', { heating: 'Fernwärme', energyRating: '', energyDemand: null }));
         expect(screen.getByLabelText('Route')).toHaveTextContent('/properties/p2?tab=data');
     });

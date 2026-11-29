@@ -1,12 +1,6 @@
 /* ... existing styles ... */
 /* Retain existing styles and append new ones */
 
-.dashboard-container {
-    padding: var(--spacing-lg);
-    max-width: 1400px;
-    margin: 0 auto;
-}
-
 .dashboard-header {
     margin-bottom: var(--spacing-xl);
 }
@@ -69,7 +63,6 @@
     background-color: var(--color-bg-base);
     border-radius: var(--radius-md);
     border-left: 3px solid transparent;
-    cursor: pointer;
     transition: background-color 0.2s, box-shadow 0.2s;
 }
 

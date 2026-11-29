@@ -1,7 +1,7 @@
 {
-    "name": "zuloni-server",
+    "name": "domus-server",
     "version": "1.0.0",
-    "description": "API server for Zuloni",
+    "description": "API server for Domus",
     "main": "index.js",
     "type": "module",
     "scripts": {

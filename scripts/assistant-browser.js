@@ -4,7 +4,8 @@ import { PDFDocument } from 'pdf-lib';
 
 export async function assistantBrowser({ page, base, check, call }) {
   await page.goto(`${base}/properties`);
-  await page.getByRole("button", { name: "Haus anlegen", exact: true }).click();
+  await page.getByRole("link", { name: "H\u00e4user", exact: true }).click();
+  await page.getByRole("button", { name: "Anlegen", exact: true }).click();
   await page
     .getByLabel("Hausbezeichnung", { exact: true })
     .fill("Browser Testhaus");
@@ -19,16 +20,16 @@ export async function assistantBrowser({ page, base, check, call }) {
   const overview = page.locator('main > .page-container');
   const overviewBefore = await overview.boundingBox();
   await page.getByRole('heading', { name: 'Browser Testhaus', exact: true }).click();
-  await page.getByRole('button', { name: 'Hausdaten bearbeiten', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Hausdaten', exact: true }).waitFor();
   const overviewAfter = await overview.boundingBox();
   check(overviewAfter.x, overviewBefore.x, 'opening a house preserves overview alignment');
   check(overviewAfter.width, overviewBefore.width, 'opening a house preserves overview width');
-  check(await page.getByRole('heading', { name: 'Wohnungen', exact: true, level: 1 }).count(), 1, 'house stays in the apartment overview');
+  check(await page.getByRole('heading', { name: 'Häuser', exact: true, level: 1 }).count(), 1, 'house stays in the buildings overview');
   check(await page.getByText('Wohnung nicht gefunden.', { exact: true }).count(), 0, 'house route is distinct from apartment route');
   const buildingUrl = page.url();
-  await page.getByRole('button', { name: 'Zuordnung verwalten', exact: true }).click();
+  await page.getByRole('heading', { name: /^Wohnungen \(/ }).locator('..').getByRole('button', { name: 'Bearbeiten', exact: true }).click();
   await page
-    .getByRole("button", { name: "Diesem Haus zuordnen", exact: true })
+    .getByRole("button", { name: "Zuordnen", exact: true })
     .first()
     .click();
   await page
@@ -87,25 +88,20 @@ export async function assistantBrowser({ page, base, check, call }) {
   await page
     .getByLabel("Anschrift", { exact: true })
     .fill("Musterstrasse 1, 10115 Berlin");
-  await page
-    .getByRole("button", { name: "Einstellungen speichern", exact: true })
-    .click();
+  const senderForm = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Absender für Dokumente', exact: true }) });
+  await senderForm.getByRole('button', { name: 'Speichern', exact: true }).click();
   await page.getByText("Einstellungen gespeichert.", { exact: true }).waitFor();
   await page
     .getByLabel("API-Schlüssel", { exact: true })
     .fill("fake-browser-test-key");
   await page.getByLabel("Modell", { exact: true }).fill("test-model");
-  await page
-    .getByRole("button", {
-      name: "Verbindung speichern / ersetzen",
-      exact: true,
-    })
-    .click();
+  const connectionForm = page.locator('form').filter({ has: page.getByLabel('API-Schlüssel', { exact: true }) });
+  await connectionForm.getByRole('button', { name: 'Speichern', exact: true }).click();
   await page
     .getByRole("button", { name: "Verbindung prüfen", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Für Assistenten verwenden", exact: true })
+    .getByRole("button", { name: "Verwenden", exact: true })
     .click();
   await page.getByRole("button", { name: "Ausgewählt", exact: true }).waitFor();
   check(
@@ -138,16 +134,16 @@ export async function assistantBrowser({ page, base, check, call }) {
     .getByRole("link", { name: "Browser-created flat", exact: true })
     .click();
   await page
-    .getByRole("link", { name: "Exposé erstellen", exact: true })
+    .getByRole("link", { name: "Exposés verwalten", exact: true })
     .click();
-  await page.getByRole("button", { name: "Neues Exposé", exact: true }).click();
+  await page.getByRole("button", { name: "Exposé erstellen", exact: true }).first().click();
   await page
     .getByRole("checkbox", {
       name: /Ich bestätige die Verarbeitung der ausgewählten/,
     })
     .check();
   await page
-    .getByRole("button", { name: "KI-Entwurf erstellen", exact: true })
+    .getByRole("button", { name: "KI-Entwurf", exact: true })
     .click();
   await page
     .getByText(
@@ -177,7 +173,7 @@ export async function assistantBrowser({ page, base, check, call }) {
   check(
     await page
       .getByRole("button", {
-        name: "Abrechnungen freigeben und PDFs erstellen",
+        name: "Abrechnungen freigeben",
         exact: true,
       })
       .isDisabled(),

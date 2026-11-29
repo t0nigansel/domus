@@ -35,7 +35,7 @@ export const useCosts = () => {
                 ...costData
             };
             const created = await costService.create(newCost);
-            setCosts(prev => [...prev, created]);
+            setCosts(prev => [...prev.filter(item => item.id !== created.id), created]);
             return created;
         } catch (err) {
             console.error('Failed to add cost:', err);

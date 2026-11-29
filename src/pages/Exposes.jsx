@@ -1,10 +1,13 @@
+import { safeHref } from '../utils/safeHref';
 import React, { useCallback, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { useTranslation } from "../i18n";
 import { useData } from "../context/DataContext";
 import { useAssistant, useRecordJob } from "../hooks/useAssistant";
+import { formatDate } from "../utils/format";
 import { api } from "../utils/api";
 import { fileService } from "../db/services/fileService";
+import { PageHeader } from "../components/common/PageHeader";
 import {
   AssistantField as Field,
   AssistantCheck as Check,
@@ -22,43 +25,42 @@ export default function Exposes() {
   const reload = async () => {
     await state.refresh();
   };
+  const createDraft = () =>
+    state.run(async () => {
+      const draft = await api.post("/exposes", {
+        propertyId: id,
+        documentIds: documents
+          .filter(
+            (doc) =>
+              doc.propertyId === id &&
+              doc.published &&
+              ["Photos", "FloorPlans"].includes(doc.category),
+          )
+          .slice(0, 12)
+          .map((doc) => doc.id),
+      });
+      await reload();
+      setSelected(draft.id);
+    });
+  const records = (state.data || []).filter((record) => record.propertyId === id);
   return (
     <div className="page-container assistant-page">
-      <Link to={`/properties/${id}?tab=rental`}>{t("← Zur Wohnung")}</Link>
-      <h1>
-        {t("Exposé erstellen")} · {property.name}
-      </h1>
-      {state.error && (
-        <p role="alert" className="assistant-error">
-          {state.error}
-        </p>
+      <PageHeader
+        title={`${t('Exposés')} · ${property.name}`}
+        backTo={`/properties/${id}?tab=rental`}
+        backLabel="Zur Wohnung"
+        actionLabel="Exposé erstellen"
+        actionDisabled={state.busy}
+        onAction={createDraft}
+      />
+      {state.error && <p role="alert" className="assistant-error">{state.error}</p>}
+      {state.data && !records.length && (
+        <div className="assistant-card">
+          <p>{t("Noch keine Exposés. Erstelle ein Exposé für diese Wohnung.")}</p>
+          <button className="btn-primary" disabled={state.busy} onClick={createDraft}>{t("Exposé erstellen")}</button>
+        </div>
       )}
-      <button
-        className="btn-primary"
-        disabled={state.busy}
-        onClick={() =>
-          state.run(async () => {
-            const draft = await api.post("/exposes", {
-              propertyId: id,
-              documentIds: documents
-                .filter(
-                  (doc) =>
-                    doc.propertyId === id &&
-                    doc.published &&
-                    ["Photos", "FloorPlans"].includes(doc.category),
-                )
-                .slice(0, 12)
-                .map((doc) => doc.id),
-            });
-            await reload();
-            setSelected(draft.id);
-          })
-        }
-      >
-        {t("Neues Exposé")}
-      </button>
-      {(state.data || [])
-        .filter((record) => record.propertyId === id)
+      {records
         .map((record) => (
           <section className="assistant-card" key={record.id}>
             <div className="assistant-actions">
@@ -121,7 +123,7 @@ function ExposeEditor({ record, documents, onReload }) {
             })
           }
         >
-          {t("Neue Version anlegen")}
+          {t("Neue Version")}
         </button>
       </>
     );
@@ -202,7 +204,7 @@ function ExposeEditor({ record, documents, onReload }) {
         disabled={state.busy || !consent || working}
         onClick={() => state.run(() => start("generate"))}
       >
-        {t("KI-Entwurf erstellen")}
+        {t("KI-Entwurf")}
       </button>
       {job && (
         <JobStatus
@@ -247,10 +249,10 @@ function ExposeEditor({ record, documents, onReload }) {
       )}
       {record.sources?.map((source, index) => (
         <p key={index}>
-          <a href={source.url} target="_blank" rel="noreferrer">
+          <a href={safeHref(source.url)} target="_blank" rel="noreferrer">
             {source.title || source.url}
           </a>{" "}
-          · {source.accessedAt?.slice(0, 10)}
+          · {formatDate(source.accessedAt)}
         </p>
       ))}
       <Check
@@ -261,7 +263,15 @@ function ExposeEditor({ record, documents, onReload }) {
           "Ich habe Objektfakten, Texte, Bilder, Quellen und Kontakt geprüft und gebe diesen Entwurf frei.",
         )}
       </Check>
-      <div className="assistant-actions">
+      <p className="assistant-muted">{t("Bei der Freigabe wird das PDF erstellt.")}</p>
+      <div className="assistant-actions form-actions">
+        <button
+          className="btn-primary"
+          disabled={state.busy || !form.reviewed || working}
+          onClick={() => state.run(() => start("finalize"))}
+        >
+          {t("Exposé freigeben")}
+        </button>
         <button
           className="btn-outline"
           disabled={state.busy || working}
@@ -273,13 +283,6 @@ function ExposeEditor({ record, documents, onReload }) {
           }
         >
           {t("Entwurf speichern")}
-        </button>
-        <button
-          className="btn-primary"
-          disabled={state.busy || !form.reviewed || working}
-          onClick={() => state.run(() => start("finalize"))}
-        >
-          {t("PDF erstellen und finalisieren")}
         </button>
       </div>
     </div>

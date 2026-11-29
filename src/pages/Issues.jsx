@@ -1,5 +1,6 @@
 import { useTranslation } from '../i18n';
 import React, { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useData } from '../context/DataContext';
 import { AlertCircle, CheckCircle, Clock, Activity, Calendar, Paperclip } from 'lucide-react';
 import { PageHeader, CollapsiblePanel, useToast, List, ListRow, ListEmpty, ListToolbar, Badge } from '../components/common';
@@ -7,13 +8,14 @@ import { useQuickAction } from '../hooks/useQuickAction';
 import IssueForm from '../components/IssueForm';
 import { emptyIssue, issueFormData, issuePayload } from '../domain/issues';
 import { ISSUE_STATUS } from '../constants/status';
+import { formatDate } from '../utils/format';
 import './Issues.css';
 
 const statusFilters = [
+    ['All', 'All'],
     [ISSUE_STATUS.OPEN, 'Open'],
     [ISSUE_STATUS.IN_PROGRESS, 'In Progress'],
     [ISSUE_STATUS.CLOSED, 'Closed'],
-    ['All', 'All'],
 ];
 
 const StatusIcon = ({ status }) => {
@@ -27,14 +29,16 @@ const Issues = () => {
     const { issues, properties, tenants, resolveIssue, addIssue, updateIssue } = useData();
     const [isAddingIssue, setIsAddingIssue] = useQuickAction();
     const { addToast } = useToast();
+    const [params] = useSearchParams();
+    const linkedIssue = issues.find(issue => String(issue.id) === params.get('issue'));
 
-    const [filterStatus, setFilterStatus] = useState(ISSUE_STATUS.OPEN);
+    const [filterStatus, setFilterStatus] = useState(linkedIssue?.status || ISSUE_STATUS.OPEN);
     const [searchTerm, setSearchTerm] = useState('');
     const [newIssueData, setNewIssueData] = useState(emptyIssue);
 
     // Inline Expansion State
-    const [expandedIssueId, setExpandedIssueId] = useState(null);
-    const [editFormData, setEditFormData] = useState(null);
+    const [expandedIssueId, setExpandedIssueId] = useState(linkedIssue?.id ?? null);
+    const [editFormData, setEditFormData] = useState(() => linkedIssue ? issueFormData(linkedIssue) : null);
 
     const term = searchTerm.toLowerCase();
     const filteredIssues = issues.filter(issue => {
@@ -95,7 +99,7 @@ const Issues = () => {
 
     return (
         <div className="page-container">
-            <PageHeader title={t("Issues & Requests")} onAction={() => setIsAddingIssue(true)} />
+            <PageHeader title={t("Anliegen")} onAction={() => setIsAddingIssue(true)} />
 
             <CollapsiblePanel title={t("New Issue")} isOpen={isAddingIssue} onClose={closeNewIssue}>
                 <IssueForm
@@ -106,7 +110,7 @@ const Issues = () => {
                     onSubmit={handleAddSubmit}
                     onCancel={closeNewIssue}
                     onError={message => addToast(message, 'error')}
-                    submitLabel={t("Save Issue")}
+                    submitLabel={t("Save")}
                 />
             </CollapsiblePanel>
 
@@ -137,7 +141,7 @@ const Issues = () => {
                                     {issue.status === ISSUE_STATUS.IN_PROGRESS && <Badge tone="primary">{t("In Progress")}</Badge>}
                                     {issue.attachments?.length > 0 && <Badge icon={Paperclip} title={t("Attachments")}>{issue.attachments.length}</Badge>}
                                     <Badge tone={issue.priority.toLowerCase()}>{t(issue.priority)}</Badge>
-                                    <Badge icon={Calendar}>{issue.dueDate || t("No due date")}</Badge>
+                                    {issue.dueDate && <Badge icon={Calendar}>{formatDate(issue.dueDate)}</Badge>}
                                 </>}
                             >
                                 {editFormData && (
@@ -152,7 +156,7 @@ const Issues = () => {
                                             submitLabel={t("Save")}
                                         >
                                             {issue.status !== ISSUE_STATUS.CLOSED && (
-                                                <button type="button" className="btn-outline small" style={{ marginLeft: 'auto' }} onClick={(e) => handleResolve(issue.id, e)}>{t("Mark Resolved")}</button>
+                                                <button type="button" className="btn-outline small" onClick={(e) => handleResolve(issue.id, e)}>{t("Erledigen")}</button>
                                             )}
                                         </IssueForm>
                                 )}

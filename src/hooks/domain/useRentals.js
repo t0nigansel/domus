@@ -18,9 +18,13 @@ export function useRentals(refreshAll) {
         setBusy(true); setError(''); setMessage('');
         try {
             const result = await rentalService.request(endpoint, input, method);
-            await refresh();
-            await refreshAll();
-            setMessage('Gespeichert.');
+            if (!endpoint && method === 'POST') {
+                setData(previous => ({ ...previous, rentals: [...previous.rentals.filter(rental => rental.id !== result.id), result] }));
+            }
+            const updates = await Promise.allSettled([refresh(), Promise.resolve().then(refreshAll)]);
+            setMessage(updates.some(update => update.status === 'rejected')
+                ? 'Gespeichert. Die Anzeige konnte nicht aktualisiert werden. Bitte neu laden.'
+                : 'Gespeichert.');
             return result;
         } catch (err) { setError(err.message); return null; }
         finally { setBusy(false); }

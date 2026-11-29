@@ -23,6 +23,7 @@ import {
   signedCents,
 } from "../../src/domain/utilityStatements.js";
 import { rentalError } from "../../src/domain/rentals.js";
+import { assertAvvInTransaction } from './privacy-policy.js';
 
 const safeFacts = (property) =>
   Object.fromEntries(
@@ -51,7 +52,10 @@ export async function runAssistant(env, params, step, renderer = renderPdf) {
   const { accountId, jobId } = params;
   const access = (action) =>
     withDatabase(env, (client) =>
-      jobAction(client, accountId, jobId, (job) => action(client, job)),
+      jobAction(client, accountId, jobId, async (job) => {
+        if (!['delete', 'export'].includes(job.kind)) await assertAvvInTransaction(client, accountId);
+        return action(client, job);
+      }),
     );
   // Workflow checkpoints contain only routing IDs, never pg.Result instances, documents or credentials.
   const perform = (name, action) =>
@@ -77,7 +81,7 @@ export async function runAssistant(env, params, step, renderer = renderPdf) {
     const kind = await perform("start", () =>
       access(async (client, job) => {
         await client.query(
-          "UPDATE assistant_jobs SET status='running',updated_at=now() WHERE account_id=$1 AND id=$2 AND status='queued'",
+          "UPDATE assistant_jobs SET status='running',error=NULL,updated_at=now() WHERE account_id=$1 AND id=$2 AND status='queued'",
           [accountId, jobId],
         );
         return job.kind;
@@ -127,6 +131,10 @@ export async function runAssistant(env, params, step, renderer = renderPdf) {
               [accountId],
             )
           ).rows,
+          privacy: {
+            contracts: (await client.query('SELECT version,user_id,accepted_at,snapshot,sha256,controller FROM privacy_acceptances WHERE account_id=$1', [accountId])).rows,
+            template: (await client.query('SELECT data FROM privacy_templates WHERE account_id=$1', [accountId])).rows[0]?.data || null,
+          },
         }));
         const key = `${accountId}/archives/${jobId}.zip`;
         async function* entries() {
@@ -142,7 +150,7 @@ export async function runAssistant(env, params, step, renderer = renderPdf) {
             const { documentFiles: _files, ...publicData } = snapshot.data;
             yield {
               name: "README.txt",
-              text: "Zuloni Datenexport, Formatversion 1. data.json enthält alle Fachdaten, records.json Häuser und Entwürfe, settings.json persönliche Einstellungen. Dateien stehen unter files/<Dokument-ID>/<Dateiname>. API-Schlüssel, Passwort-Hashes und Sitzungen sind nicht enthalten. JSON-Zuordnungen verwenden die ursprünglichen IDs.",
+              text: "Domus Datenexport, Formatversion 1. data.json enthält alle Fachdaten, records.json Häuser und Entwürfe, settings.json persönliche Einstellungen. Dateien stehen unter files/<Dokument-ID>/<Dateiname>. API-Schlüssel, Passwort-Hashes und Sitzungen sind nicht enthalten. JSON-Zuordnungen verwenden die ursprünglichen IDs.",
             };
             yield {
               name: "data.json",
@@ -156,6 +164,7 @@ export async function runAssistant(env, params, step, renderer = renderPdf) {
               name: "settings.json",
               text: JSON.stringify(snapshot.settings, null, 2),
             };
+            yield { name: 'privacy.json', text: JSON.stringify(snapshot.privacy, null, 2) };
             yield { name: "costs.csv", text: csv(snapshot.data.costs) };
             yield {
               name: "profile.json",
@@ -840,6 +849,7 @@ async function deleteAccount(env, { accountId, jobId }, perform) {
           "domus_imports",
           "llm_connections",
           "user_settings",
+          "privacy_templates",
           "assistant_records",
           "assistant_jobs",
         ])

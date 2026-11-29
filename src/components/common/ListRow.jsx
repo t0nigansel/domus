@@ -48,7 +48,7 @@ export const ListRow = ({ icon, title, titleExtra, subtitle, meta, to, expanded 
             <div className="list-row-summary" onClick={onToggle ? (e => { if (!isInteractive(e)) onToggle(); }) : undefined}>
                 {summaryContent}
                 {onToggle && (
-                    <button type="button" className="list-row-toggle" aria-expanded={expanded} aria-label={expanded ? t('Zuklappen') : t('Bearbeiten')} onClick={onToggle}>
+                    <button type="button" className="list-row-toggle" aria-expanded={expanded} aria-label={expanded ? t('Zuklappen') : t('Aufklappen')} onClick={onToggle}>
                         <ChevronDown size={20} aria-hidden="true" />
                     </button>
                 )}
@@ -60,10 +60,11 @@ export const ListRow = ({ icon, title, titleExtra, subtitle, meta, to, expanded 
 
 export const List = ({ children }) => <div className="list">{children}</div>;
 
-export const ListEmpty = ({ icon, children }) => (
+export const ListEmpty = ({ icon, children, action }) => (
     <div className="list-empty">
         {icon}
         <p>{children}</p>
+        {action}
     </div>
 );
 
@@ -83,7 +84,8 @@ export const Badge = ({ icon: Icon, tone, title, children }) => (
 );
 
 /** Suche und Filter-Chips, immer direkt unter dem Seitenkopf. `filters`: [[wert, label, anzahl?]] */
-export const ListToolbar = ({ search, filters, filter, onFilter, filterLabel }) => {
+// actions: optional extra controls (e.g. a filter toggle) at the end of the same row.
+export const ListToolbar = ({ search, filters, filter, onFilter, filterLabel, actions }) => {
     const { t } = useTranslation();
     return (
         <div className="list-toolbar">
@@ -104,6 +106,7 @@ export const ListToolbar = ({ search, filters, filter, onFilter, filterLabel }) 
                     ))}
                 </div>
             )}
+            {actions}
         </div>
     );
 };

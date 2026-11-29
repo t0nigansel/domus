@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { rentalError } from "../../src/domain/rentals.js";
 import { withAccountTransaction } from "./database.js";
+import { assertAssistantRecordLimit } from "./limits.js";
 
 export async function recordList(client, accountId, kind) {
   return (
@@ -34,6 +35,7 @@ export async function putRecord(client, accountId, kind, data, previous) {
       );
     return { ...data, id, revision: result.rows[0].revision };
   }
+  await assertAssistantRecordLimit(client, accountId, kind);
   await client.query(
     "INSERT INTO assistant_records(account_id,id,kind,data) VALUES($1,$2,$3,$4)",
     [accountId, id, kind, JSON.stringify(data)],

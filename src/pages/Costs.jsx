@@ -1,10 +1,14 @@
 import { useTranslation } from '../i18n';
 import React, { useState } from 'react';
 import { useData } from '../context/DataContext';
-import { Calendar, CheckCircle, AlertCircle, XCircle, Euro, Users, Paperclip, X } from 'lucide-react';
+import { Calendar, CheckCircle, AlertCircle, XCircle, Euro } from 'lucide-react';
+import AttachmentField from '../components/AttachmentField';
+import { formatDate, formatCurrency } from '../utils/format';
 import { PageHeader, CollapsiblePanel, useToast, List, ListRow, ListEmpty, Badge } from '../components/common';
 import { useQuickAction } from '../hooks/useQuickAction';
 import { COST_RECURRENCES } from '../domain/costs';
+import { useCloudAuth } from '../context/CloudAuthContext';
+import { useAssistant } from '../hooks/useAssistant';
 import './Costs.css';
 
 const recurrenceLabels = { none: 'One-off', monthly: 'Monthly', yearly: 'Yearly' };
@@ -13,23 +17,110 @@ function RecurrenceField({ id, value, onChange }) {
     const { t } = useTranslation();
     return <div className="form-group">
         <label htmlFor={id}>{t('Recurrence')}</label>
-        <select id={id} name="recurrence" className="edit-select" value={value} onChange={onChange} aria-describedby={`${id}-hint`}>
+        <select id={id} name="recurrence" className="edit-select" value={value} onChange={onChange}>
             {COST_RECURRENCES.map(recurrence => <option key={recurrence} value={recurrence}>{t(recurrenceLabels[recurrence])}</option>)}
         </select>
-        <p id={`${id}-hint`} className="cost-subtitle">{t(value === 'none'
-            ? 'Select a recurrence for regularly occurring costs.'
-            : 'The amount applies per due date. The recurrence is saved; further cost entries are not created automatically.')}</p>
     </div>;
 }
 
+function BuildingField({ id, value, onChange, buildings, error }) {
+    const { t } = useTranslation();
+    return <div className="form-group">
+        <label htmlFor={id}>{t('Haus (optional)')}</label>
+        <select id={id} className="edit-select" value={value || ''} onChange={onChange} disabled={!buildings}>
+            <option value="">{t('Ohne Hauszuordnung')}</option>
+            {value && !buildings?.some(building => building.id === value) && <option value={value}>{t('Zugeordnetes Haus')}</option>}
+            {buildings?.map(building => <option key={building.id} value={building.id}>{building.name}</option>)}
+        </select>
+        {error && <p role="alert">{error}</p>}
+    </div>;
+}
+
+function Association({ label, items, selected, onToggle }) {
+    if (items.length === 0) return null;
+    return <div className="association-group">
+        <div className="association-label">{label}</div>
+        <div className="tenant-selection">
+            {items.map(item => (
+                <label key={item.id} className="tenant-checkbox">
+                    <input type="checkbox" checked={selected.includes(item.id)} onChange={() => onToggle(item.id)} />
+                    <span>{item.label}</span>
+                </label>
+            ))}
+        </div>
+    </div>;
+}
+
+// Gemeinsame Felder für "Neue Kosten" und das Bearbeiten einer Kostenzeile.
+function CostFields({ idPrefix, value, onChange, tenants, properties, issues, buildings, showBuilding, onError, onUploadingChange }) {
+    const { t } = useTranslation();
+    const set = patch => onChange({ ...value, ...patch });
+    const toggle = (key) => (id) => set({ [key]: (value[key] || []).includes(id) ? value[key].filter(item => item !== id) : [...(value[key] || []), id] });
+    const tenantItems = tenants.filter(tenant => tenant.status === 'Active').map(tenant => ({ id: tenant.id, label: tenant.name }));
+    const propertyItems = properties.map(property => ({ id: property.id, label: property.name }));
+    const issueItems = issues.filter(issue => issue.status !== 'Closed').map(issue => ({ id: issue.id, label: issue.title }));
+    const hasAssociations = tenantItems.length + propertyItems.length + issueItems.length > 0;
+
+    return <>
+        <div className="form-row">
+            <div className="form-group" style={{ flex: 2 }}>
+                <label htmlFor={`${idPrefix}-name`}>{t("Name")}</label>
+                <input id={`${idPrefix}-name`} type="text" required value={value.name} onChange={e => set({ name: e.target.value })} className="edit-input" placeholder={t("e.g., Property Insurance")} />
+            </div>
+            <div className="form-group" style={{ flex: 1 }}>
+                <label htmlFor={`${idPrefix}-amount`}>{t("Amount (€)")}</label>
+                <input id={`${idPrefix}-amount`} type="number" step="0.01" required value={value.amount} onChange={e => set({ amount: e.target.value })} className="edit-input" placeholder="0.00" />
+            </div>
+        </div>
+        <div className="form-row">
+            <div className="form-group" style={{ flex: 1 }}>
+                <label htmlFor={`${idPrefix}-due`}>{t("Due Date")}</label>
+                <input id={`${idPrefix}-due`} type="date" value={value.dueDate} onChange={e => set({ dueDate: e.target.value })} className="edit-input" />
+            </div>
+            <div className="form-group" style={{ flex: 1 }}>
+                <label htmlFor={`${idPrefix}-paid`}>{t("Paid Date")}</label>
+                <input id={`${idPrefix}-paid`} type="date" value={value.paidDate} onChange={e => set({ paidDate: e.target.value })} className="edit-input" />
+            </div>
+        </div>
+        <div className="form-row">
+            <div className="form-group" style={{ flex: 1 }}>
+                <label htmlFor={`${idPrefix}-description`}>{t("Description")}</label>
+                <textarea id={`${idPrefix}-description`} value={value.description} onChange={e => set({ description: e.target.value })} className="edit-textarea" rows="2" />
+            </div>
+        </div>
+        <div className="form-row">
+            <div className="form-group" style={{ flex: 1 }}>
+                <label className="checkbox-label-inline">
+                    <input type="checkbox" checked={!!value.utilityBillable} onChange={e => set({ utilityBillable: e.target.checked })} />
+                    <span>{t("Utility Billable")}</span>
+                </label>
+            </div>
+        </div>
+        <RecurrenceField id={`${idPrefix}-recurrence`} value={value.recurrence} onChange={e => set({ recurrence: e.target.value })} />
+        {showBuilding && <BuildingField id={`${idPrefix}-building`} value={value.buildingId} onChange={e => set({ buildingId: e.target.value })} buildings={buildings.data} error={buildings.error} />}
+        {hasAssociations && <div className="form-group">
+            <label>{t("Associations")}</label>
+            <div className="associations-container">
+                <Association label={t("Tenants")} items={tenantItems} selected={value.tenantIds || []} onToggle={toggle('tenantIds')} />
+                <Association label={t("Properties")} items={propertyItems} selected={value.propertyIds || []} onToggle={toggle('propertyIds')} />
+                <Association label={t("Issues")} items={issueItems} selected={value.issueIds || []} onToggle={toggle('issueIds')} />
+            </div>
+        </div>}
+        <AttachmentField value={value.attachments || []} onChange={attachments => set({ attachments })} onError={onError} onUploadingChange={onUploadingChange} />
+    </>;
+}
+
 const Costs = () => {
-    const { t, locale } = useTranslation();
+    const { t } = useTranslation();
     const { costs, tenants, properties, issues, addCost, updateCost } = useData();
+    const auth = useCloudAuth();
+    const buildings = useAssistant('/buildings', !!auth);
     const [isAddingCost, setIsAddingCost] = useQuickAction();
     const { addToast } = useToast();
 
     // Inline expansion state
     const [expandedCostId, setExpandedCostId] = useState(null);
+    const [uploading, setUploading] = useState(false);
     const [editFormData, setEditFormData] = useState({});
 
     // New Cost State (Top Panel)
@@ -40,6 +131,7 @@ const Costs = () => {
         dueDate: '',
         paidDate: '',
         recurrence: 'none',
+        buildingId: '',
         utilityBillable: false,
         tenantIds: [],
         propertyIds: [],
@@ -53,6 +145,7 @@ const Costs = () => {
         try {
             await addCost({
                 ...newCostData,
+                buildingId: newCostData.buildingId || null,
                 amount: parseFloat(newCostData.amount),
                 paidDate: newCostData.paidDate || null
             });
@@ -64,6 +157,7 @@ const Costs = () => {
                 dueDate: '',
                 paidDate: '',
                 recurrence: 'none',
+                buildingId: '',
                 utilityBillable: false,
                 tenantIds: [],
                 propertyIds: [],
@@ -82,6 +176,7 @@ const Costs = () => {
         try {
             await updateCost(id, {
                 ...editFormData,
+                buildingId: editFormData.buildingId || null,
                 amount: parseFloat(editFormData.amount)
             });
             setExpandedCostId(null);
@@ -104,6 +199,7 @@ const Costs = () => {
                 dueDate: cost.dueDate,
                 paidDate: cost.paidDate || '',
                 recurrence: cost.recurrence || 'none',
+                buildingId: cost.buildingId || '',
                 utilityBillable: cost.utilityBillable,
                 tenantIds: cost.tenantIds || [],
                 propertyIds: cost.propertyIds || [],
@@ -111,63 +207,6 @@ const Costs = () => {
                 attachments: cost.attachments || []
             });
         }
-    };
-
-    const handleEditFormChange = (e) => {
-        const { name, value, type, checked } = e.target;
-        setEditFormData(prev => ({
-            ...prev,
-            [name]: type === 'checkbox' ? checked : value
-        }));
-    };
-
-    const handleTenantSelection = (tenantId, isEditing = false) => {
-        const setter = isEditing ? setEditFormData : setNewCostData;
-        setter(prev => {
-            const currentTenantIds = prev.tenantIds || [];
-            const newTenantIds = currentTenantIds.includes(tenantId)
-                ? currentTenantIds.filter(id => id !== tenantId)
-                : [...currentTenantIds, tenantId];
-            return { ...prev, tenantIds: newTenantIds };
-        });
-    };
-
-    const handlePropertySelection = (propertyId, isEditing = false) => {
-        const setter = isEditing ? setEditFormData : setNewCostData;
-        setter(prev => {
-            const currentPropertyIds = prev.propertyIds || [];
-            const newPropertyIds = currentPropertyIds.includes(propertyId)
-                ? currentPropertyIds.filter(id => id !== propertyId)
-                : [...currentPropertyIds, propertyId];
-            return { ...prev, propertyIds: newPropertyIds };
-        });
-    };
-
-    const handleIssueSelection = (issueId, isEditing = false) => {
-        const setter = isEditing ? setEditFormData : setNewCostData;
-        setter(prev => {
-            const currentIssueIds = prev.issueIds || [];
-            const newIssueIds = currentIssueIds.includes(issueId)
-                ? currentIssueIds.filter(id => id !== issueId)
-                : [...currentIssueIds, issueId];
-            return { ...prev, issueIds: newIssueIds };
-        });
-    };
-
-    const handleFileAttachment = (fileName, isEditing = false) => {
-        const setter = isEditing ? setEditFormData : setNewCostData;
-        setter(prev => ({
-            ...prev,
-            attachments: [...(prev.attachments || []), fileName]
-        }));
-    };
-
-    const removeAttachment = (index, isEditing = false) => {
-        const setter = isEditing ? setEditFormData : setNewCostData;
-        setter(prev => ({
-            ...prev,
-            attachments: (prev.attachments || []).filter((_, i) => i !== index)
-        }));
     };
 
     // Helper to determine status icon
@@ -182,7 +221,7 @@ const Costs = () => {
     };
 
     const getStatusText = (cost) => {
-        if (cost.paidDate) return t('Paid on {date}', { date: cost.paidDate });
+        if (cost.paidDate) return t('Paid on {date}', { date: formatDate(cost.paidDate) });
 
         const today = new Date();
         const dueDate = new Date(cost.dueDate);
@@ -191,12 +230,7 @@ const Costs = () => {
         return t('Unpaid');
     };
 
-    const formatAmount = (amount) => {
-        return new Intl.NumberFormat(locale, {
-            style: 'currency',
-            currency: 'EUR'
-        }).format(amount);
-    };
+    const formatAmount = (amount) => formatCurrency(amount);
 
     return (
         <div className="page-container">
@@ -204,171 +238,10 @@ const Costs = () => {
 
             <CollapsiblePanel title={t("New Cost")} isOpen={isAddingCost} onClose={() => setIsAddingCost(false)}>
                 <form onSubmit={handleAddSubmit}>
-                    <div className="form-row">
-                        <div className="form-group" style={{ flex: 2 }}>
-                            <label htmlFor="new-cost-name">{t("Name")}</label>
-                            <input id="new-cost-name"
-                                type="text"
-                                required
-                                value={newCostData.name}
-                                onChange={e => setNewCostData({ ...newCostData, name: e.target.value })}
-                                className="edit-input"
-                                placeholder={t("e.g., Property Insurance")}
-                            />
-                        </div>
-                        <div className="form-group" style={{ flex: 1 }}>
-                            <label htmlFor="new-cost-amount">{t("Amount (€)")}</label>
-                            <input id="new-cost-amount"
-                                type="number"
-                                step="0.01"
-                                required
-                                value={newCostData.amount}
-                                onChange={e => setNewCostData({ ...newCostData, amount: e.target.value })}
-                                className="edit-input"
-                                placeholder="0.00"
-                            />
-                        </div>
-                    </div>
-                    <div className="form-row">
-                        <div className="form-group" style={{ flex: 1 }}>
-                            <label htmlFor="new-cost-description">{t("Description")}</label>
-                            <textarea id="new-cost-description"
-                                value={newCostData.description}
-                                onChange={e => setNewCostData({ ...newCostData, description: e.target.value })}
-                                className="edit-textarea"
-                                placeholder={t("Detailed description...")}
-                                rows="2"
-                            />
-                        </div>
-                    </div>
-                    <div className="form-row">
-                        <div className="form-group" style={{ flex: 1 }}>
-                            <label htmlFor="new-cost-due">{t("Due Date")}</label>
-                            <input id="new-cost-due"
-                                type="date"
-                                required
-                                value={newCostData.dueDate}
-                                onChange={e => setNewCostData({ ...newCostData, dueDate: e.target.value })}
-                                className="edit-input"
-                            />
-                        </div>
-                        <div className="form-group" style={{ flex: 1 }}>
-                            <label htmlFor="new-cost-paid">{t("Paid Date (Optional)")}</label>
-                            <input id="new-cost-paid"
-                                type="date"
-                                value={newCostData.paidDate}
-                                onChange={e => setNewCostData({ ...newCostData, paidDate: e.target.value })}
-                                className="edit-input"
-                            />
-                        </div>
-                    </div>
-                    <div className="form-row">
-                        <div className="form-group" style={{ flex: 1 }}>
-                            <label className="checkbox-label-inline">
-                                <span>{t("Utility Billable (can be passed to tenants)")}</span>
-                                <input
-                                    type="checkbox"
-                                    checked={newCostData.utilityBillable}
-                                    onChange={e => setNewCostData({ ...newCostData, utilityBillable: e.target.checked })}
-                                />
-                            </label>
-                        </div>
-                    </div>
-                    <RecurrenceField id="new-cost-recurrence" value={newCostData.recurrence}
-                        onChange={e => setNewCostData({ ...newCostData, recurrence: e.target.value })} />
-                    <div className="form-group">
-                        <label>{t("Associations (Optional)")}</label>
-                        <div className="associations-container">
-                            {/* Tenants */}
-                            <div className="association-group">
-                                <div className="association-label">{t("Tenants")}</div>
-                                <div className="tenant-selection">
-                                    {tenants.filter(tenant => tenant.status === 'Active').map(tenant => (
-                                        <label key={tenant.id} className="tenant-checkbox">
-                                            <input
-                                                type="checkbox"
-                                                checked={newCostData.tenantIds.includes(tenant.id)}
-                                                onChange={() => handleTenantSelection(tenant.id, false)}
-                                            />
-                                            <span>{tenant.name}</span>
-                                        </label>
-                                    ))}
-                                </div>
-                            </div>
-
-                            {/* Properties */}
-                            <div className="association-group">
-                                <div className="association-label">{t("Properties")}</div>
-                                <div className="tenant-selection">
-                                    {properties.map(property => (
-                                        <label key={property.id} className="tenant-checkbox">
-                                            <input
-                                                type="checkbox"
-                                                checked={newCostData.propertyIds.includes(property.id)}
-                                                onChange={() => handlePropertySelection(property.id, false)}
-                                            />
-                                            <span>{property.name}</span>
-                                        </label>
-                                    ))}
-                                </div>
-                            </div>
-
-                            {/* Issues */}
-                            <div className="association-group">
-                                <div className="association-label">{t("Issues")}</div>
-                                <div className="tenant-selection">
-                                    {issues.filter(i => i.status !== 'Closed').map(issue => (
-                                        <label key={issue.id} className="tenant-checkbox">
-                                            <input
-                                                type="checkbox"
-                                                checked={newCostData.issueIds.includes(issue.id)}
-                                                onChange={() => handleIssueSelection(issue.id, false)}
-                                            />
-                                            <span>{issue.title}</span>
-                                        </label>
-                                    ))}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div className="form-group">
-                        <label>{t("Attachments (Invoices, etc.)")}</label>
-                        <div className="attachment-section">
-                            <input
-                                type="text"
-                                placeholder={t("Enter file name (e.g., invoice_2024.pdf)")}
-                                className="edit-input"
-                                onKeyPress={(e) => {
-                                    if (e.key === 'Enter') {
-                                        e.preventDefault();
-                                        if (e.target.value.trim()) {
-                                            handleFileAttachment(e.target.value.trim(), false);
-                                            e.target.value = '';
-                                        }
-                                    }
-                                }}
-                            />
-                            {newCostData.attachments && newCostData.attachments.length > 0 && (
-                                <div className="attachment-list">
-                                    {newCostData.attachments.map((file, index) => (
-                                        <div key={index} className="attachment-item">
-                                            <Paperclip size={14} />
-                                            <span>{file}</span>
-                                            <button
-                                                type="button"
-                                                onClick={() => removeAttachment(index, false)}
-                                                className="remove-attachment"
-                                            >
-                                                <X size={14} />
-                                            </button>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    </div>
+                    <CostFields idPrefix="new-cost" value={newCostData} onChange={setNewCostData} tenants={tenants} properties={properties} issues={issues}
+                        buildings={buildings} showBuilding={!!auth} onError={message => addToast(message, 'error')} onUploadingChange={setUploading} />
                     <div className="form-actions">
-                        <button type="submit" className="btn-primary small">{t("Save Cost")}</button>
+                        <button type="submit" className="btn-primary small" disabled={uploading}>{t("Save")}</button>
                         <button type="button" className="btn-outline small" onClick={() => setIsAddingCost(false)}>{t("Cancel")}</button>
                     </div>
                 </form>
@@ -387,8 +260,9 @@ const Costs = () => {
                                 title={cost.name}
                                 subtitle={getStatusText(cost)}
                                 meta={<>
+                                    {cost.buildingId && <Badge>{buildings.data?.find(building => building.id === cost.buildingId)?.name || t('Hauskosten')}</Badge>}
                                     {cost.utilityBillable && <Badge tone="primary">{t("Utility Billable")}</Badge>}
-                                    <Badge icon={Calendar}>{t("Due:")} {cost.dueDate}</Badge>
+                                    {cost.dueDate && <Badge icon={Calendar}>{t("Due:")} {formatDate(cost.dueDate)}</Badge>}
                                     <Badge icon={Euro} tone="strong">
                                         {formatAmount(cost.amount)}
                                         {cost.recurrence === 'monthly' && ` ${t('/ month')}`}
@@ -397,170 +271,10 @@ const Costs = () => {
                                 </>}
                             >
                                         {isExpanded && <form onSubmit={(e) => handleInlineSave(e, cost.id)}>
-                                            <div className="form-row">
-                                                <div className="form-group" style={{ flex: 2 }}>
-                                                    <label htmlFor={`cost-${cost.id}-name`}>{t("Name")}</label>
-                                                    <input id={`cost-${cost.id}-name`}
-                                                        type="text"
-                                                        name="name"
-                                                        value={editFormData.name}
-                                                        onChange={handleEditFormChange}
-                                                        className="edit-input"
-                                                    />
-                                                </div>
-                                                <div className="form-group" style={{ flex: 1 }}>
-                                                    <label htmlFor={`cost-${cost.id}-amount`}>{t("Amount (€)")}</label>
-                                                    <input id={`cost-${cost.id}-amount`}
-                                                        type="number"
-                                                        step="0.01"
-                                                        name="amount"
-                                                        value={editFormData.amount}
-                                                        onChange={handleEditFormChange}
-                                                        className="edit-input"
-                                                    />
-                                                </div>
-                                            </div>
-                                            <div className="form-row">
-                                                <div className="form-group" style={{ flex: 1 }}>
-                                                    <label htmlFor={`cost-${cost.id}-description`}>{t("Description")}</label>
-                                                    <textarea id={`cost-${cost.id}-description`}
-                                                        name="description"
-                                                        value={editFormData.description}
-                                                        onChange={handleEditFormChange}
-                                                        className="edit-textarea"
-                                                        rows="2"
-                                                    />
-                                                </div>
-                                            </div>
-                                            <div className="form-row">
-                                                <div className="form-group" style={{ flex: 1 }}>
-                                                    <label htmlFor={`cost-${cost.id}-due`}>{t("Due Date")}</label>
-                                                    <input id={`cost-${cost.id}-due`}
-                                                        type="date"
-                                                        name="dueDate"
-                                                        value={editFormData.dueDate}
-                                                        onChange={handleEditFormChange}
-                                                        className="edit-input"
-                                                    />
-                                                </div>
-                                                <div className="form-group" style={{ flex: 1 }}>
-                                                    <label htmlFor={`cost-${cost.id}-paid`}>{t("Paid Date")}</label>
-                                                    <input id={`cost-${cost.id}-paid`}
-                                                        type="date"
-                                                        name="paidDate"
-                                                        value={editFormData.paidDate}
-                                                        onChange={handleEditFormChange}
-                                                        className="edit-input"
-                                                    />
-                                                </div>
-                                            </div>
-                                            <div className="form-row">
-                                                <div className="form-group" style={{ flex: 1 }}>
-                                                    <label className="checkbox-label-inline">
-                                                        <span>{t("Utility Billable")}</span>
-                                                        <input
-                                                            type="checkbox"
-                                                            name="utilityBillable"
-                                                            checked={editFormData.utilityBillable}
-                                                            onChange={handleEditFormChange}
-                                                        />
-                                                    </label>
-                                                </div>
-                                            </div>
-                                            <RecurrenceField id={`cost-${cost.id}-recurrence`} value={editFormData.recurrence} onChange={handleEditFormChange} />
-                                            <div className="form-group">
-                                                <label>{t("Associations")}</label>
-                                                <div className="associations-container">
-                                                    {/* Tenants */}
-                                                    <div className="association-group">
-                                                        <div className="association-label">{t("Tenants")}</div>
-                                                        <div className="tenant-selection">
-                                                            {tenants.filter(tenant => tenant.status === 'Active').map(tenant => (
-                                                                <label key={tenant.id} className="tenant-checkbox">
-                                                                    <input
-                                                                        type="checkbox"
-                                                                        checked={editFormData.tenantIds.includes(tenant.id)}
-                                                                        onChange={() => handleTenantSelection(tenant.id, true)}
-                                                                    />
-                                                                    <span>{tenant.name}</span>
-                                                                </label>
-                                                            ))}
-                                                        </div>
-                                                    </div>
-
-                                                    {/* Properties */}
-                                                    <div className="association-group">
-                                                        <div className="association-label">{t("Properties")}</div>
-                                                        <div className="tenant-selection">
-                                                            {properties.map(property => (
-                                                                <label key={property.id} className="tenant-checkbox">
-                                                                    <input
-                                                                        type="checkbox"
-                                                                        checked={editFormData.propertyIds.includes(property.id)}
-                                                                        onChange={() => handlePropertySelection(property.id, true)}
-                                                                    />
-                                                                    <span>{property.name}</span>
-                                                                </label>
-                                                            ))}
-                                                        </div>
-                                                    </div>
-
-                                                    {/* Issues */}
-                                                    <div className="association-group">
-                                                        <div className="association-label">{t("Issues")}</div>
-                                                        <div className="tenant-selection">
-                                                            {issues.filter(i => i.status !== 'Closed').map(issue => (
-                                                                <label key={issue.id} className="tenant-checkbox">
-                                                                    <input
-                                                                        type="checkbox"
-                                                                        checked={editFormData.issueIds.includes(issue.id)}
-                                                                        onChange={() => handleIssueSelection(issue.id, true)}
-                                                                    />
-                                                                    <span>{issue.title}</span>
-                                                                </label>
-                                                            ))}
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div className="form-group">
-                                                <label>{t("Attachments (Invoices, etc.)")}</label>
-                                                <div className="attachment-section">
-                                                    <input
-                                                        type="text"
-                                                        placeholder={t("Enter file name (e.g., invoice_2024.pdf)")}
-                                                        className="edit-input"
-                                                        onKeyPress={(e) => {
-                                                            if (e.key === 'Enter') {
-                                                                e.preventDefault();
-                                                                if (e.target.value.trim()) {
-                                                                    handleFileAttachment(e.target.value.trim(), true);
-                                                                    e.target.value = '';
-                                                                }
-                                                            }
-                                                        }}
-                                                    />
-                                                    {editFormData.attachments && editFormData.attachments.length > 0 && (
-                                                        <div className="attachment-list">
-                                                            {editFormData.attachments.map((file, index) => (
-                                                                <div key={index} className="attachment-item">
-                                                                    <Paperclip size={14} />
-                                                                    <span>{file}</span>
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => removeAttachment(index, true)}
-                                                                        className="remove-attachment"
-                                                                    >
-                                                                        <X size={14} />
-                                                                    </button>
-                                                                </div>
-                                                            ))}
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            </div>
+                                            <CostFields idPrefix={`cost-${cost.id}`} value={editFormData} onChange={setEditFormData} tenants={tenants} properties={properties} issues={issues}
+                                                buildings={buildings} showBuilding={!!auth} onError={message => addToast(message, 'error')} onUploadingChange={setUploading} />
                                             <div className="form-actions">
-                                                <button type="submit" className="btn-primary small">{t("Save Changes")}</button>
+                                                <button type="submit" className="btn-primary small" disabled={uploading}>{t("Save")}</button>
                                                 <button type="button" className="btn-outline small" onClick={() => setExpandedCostId(null)}>{t("Cancel")}</button>
                                             </div>
                                         </form>}

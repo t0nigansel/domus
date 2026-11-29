@@ -1,4 +1,36 @@
 {
+  "Haus (optional)": { "en": "Building (optional)" },
+  "Ohne Hauszuordnung": { "en": "No building assigned" },
+  "Zugeordnetes Haus": { "en": "Assigned building" },
+  "Hauskosten": { "en": "Building costs" },
+  "Für Hauskosten den Gesamtbetrag erfassen. Mieter und Wohnungen müssen nicht zugeordnet werden.": { "en": "Enter the total amount for building costs. Assigning tenants or apartments is optional." },
+  "Hausdaten": { "en": "Building details" },
+  "Anlegen": { "en": "Create" },
+  "Zur Vermietung": { "en": "Go to letting" },
+  "Historie ansehen": { "en": "View history" },
+  "Partei hinzufügen": { "en": "Add party" },
+  "Neue Version": { "en": "New version" },
+  "KI-Entwurf": { "en": "AI draft" },
+  "Korrektur anlegen": { "en": "Create correction" },
+  "Mit KI auslesen": { "en": "Extract with AI" },
+  "Übernehmen": { "en": "Apply" },
+  "Position hinzufügen": { "en": "Add item" },
+  "Personenzahl ändern": { "en": "Edit occupants" },
+  "Daten exportieren": { "en": "Export data" },
+  "Verwenden": { "en": "Use" },
+  "Modelle laden": { "en": "Load models" },
+  "Link anfordern": { "en": "Request link" },
+  "E-Mail zur Bestätigung erneut senden": { "en": "Resend email to confirm your email address" },
+  "Abrechnungen freigeben": { "en": "Approve statements" },
+  "Exposé freigeben": { "en": "Approve brochure" },
+  "Konto löschen …": { "en": "Delete account …" },
+  "Konto endgültig löschen": { "en": "Permanently delete account" },
+  "Aufklappen": { "en": "Expand" },
+  "Zuordnen": { "en": "Assign" },
+  "Erledigen": { "en": "Resolve" },
+  "Ungeprüft": { "en": "Unreviewed" },
+  "Bei der Freigabe werden die PDFs erstellt.": { "en": "PDFs are created on approval." },
+  "Bei der Freigabe wird das PDF erstellt.": { "en": "The PDF is created on approval." },
   "Zuordnung verwalten": { "en": "Manage assignment" },
   "Kosten bearbeiten": { "en": "Edit costs" },
   "Fertig": { "en": "Done" },
@@ -6,18 +38,32 @@
   "Noch keine Hauskosten zugeordnet.": { "en": "No building costs assigned yet." },
   "Haus nicht gefunden.": { "en": "Building not found." },
   "KI-Assistenten über MCP": { "en": "AI assistants via MCP" },
-  "Verbinde deinen Assistenten mit dieser MCP-Adresse. Du meldest dich mit deinem Zuloni-Konto an und erlaubst ausschließlich Lesen und Auswerten.": { "en": "Connect your assistant using this MCP address. Sign in with your Zuloni account and allow read-only analysis." },
+  "Verbinde deinen Assistenten mit dieser MCP-Adresse. Du meldest dich mit deinem Domus-Konto an und erlaubst ausschließlich Lesen und Auswerten.": { "en": "Connect your assistant using this MCP address. Sign in with your Domus account and allow read-only analysis." },
   "Dabei erhält der KI-Anbieter des verbundenen Assistenten Zugriff auf deine Immobilien-, Mieter- und Dokumentendaten. Änderungen und Versand sind nicht möglich.": { "en": "The connected assistant's AI provider can access your property, tenant and document data. It cannot change data or send messages." },
   "Keine Assistenten verbunden.": { "en": "No assistants connected." },
   "Nur Lesen": { "en": "Read only" },
   "Verbindung trennen": { "en": "Disconnect" },
-  "Assistent mit Zuloni verbinden": { "en": "Connect assistant to Zuloni" },
+  "Assistent mit Domus verbinden": { "en": "Connect assistant to Domus" },
   "Die Verbindung konnte nicht freigegeben werden.": { "en": "The connection could not be authorized." },
   "Dieser Assistent darf deine Wohnungen, Mietverhältnisse, Mieter, Kosten, Schäden und Dokumente lesen und auswerten. Er darf nichts ändern oder versenden.": { "en": "This assistant may read and analyze your apartments, leases, tenants, costs, issues and documents. It cannot change anything or send messages." },
   "Dabei werden auch personenbezogene Mieterdaten und Dokumenteninhalte an den KI-Anbieter des Assistenten übermittelt. Du kannst den Zugriff jederzeit in den Einstellungen widerrufen.": { "en": "Personal tenant data and document contents will also be shared with the assistant's AI provider. You can revoke access at any time in settings." },
   "Die Verbindung bleibt nach deiner Abmeldung bestehen, bis du sie trennst.": { "en": "The connection remains after you sign out until you disconnect it." },
   "Lesezugriff erlauben": { "en": "Allow read access" },
   "Ablehnen": { "en": "Deny" },
+  "Die Sicherheitsprüfung ist fehlgeschlagen. Bitte versuche es erneut.": { "en": "The security check failed. Please try again." },
+  "Bitte bestätige die Sicherheitsprüfung.": { "en": "Please complete the security check." },
+  "Die Sicherheitsprüfung konnte nicht geladen werden.": { "en": "The security check could not be loaded." },
+  "Zu viele Änderungen in kurzer Zeit. Bitte später erneut versuchen.": { "en": "Too many changes in a short time. Please try again later." },
+  "Das Datenvolumen dieses Kontos ist erreicht. Bitte nicht mehr benötigte Einträge löschen.": { "en": "This account's data limit has been reached. Please delete entries you no longer need." },
+  "Zugriff erhält: {host}": { "en": "Access goes to: {host}" },
+  "Bekannter KI-Anbieter. Der Assistent nennt sich „{name}“.": { "en": "Known AI provider. The assistant calls itself “{name}”." },
+  "Lokale App auf diesem Gerät. Der Assistent nennt sich „{name}“.": { "en": "Local app on this device. The assistant calls itself “{name}”." },
+  "Nicht verifizierter Assistent": { "en": "Unverified assistant" },
+  "Der Name „{name}“ wurde vom Assistenten selbst angegeben und ist nicht geprüft. Deine Daten gehen an {host}.": { "en": "The name “{name}” was chosen by the assistant itself and has not been verified. Your data will be sent to {host}." },
+  "Erlaube den Zugriff nur, wenn du diese Verbindung gerade selbst eingerichtet hast. Hast du diesen Link per E-Mail oder Nachricht bekommen, lehne ab.": { "en": "Only allow access if you just set up this connection yourself. If you received this link by email or message, deny it." },
+  "Für nicht verifizierte Assistenten gilt der Zugriff nur kurz und muss danach neu bestätigt werden.": { "en": "For unverified assistants, access is short-lived and must be confirmed again afterwards." },
+  "Ich habe diese Verbindung selbst eingerichtet und vertraue {host}.": { "en": "I set up this connection myself and trust {host}." },
+  "Bitte bestätige, dass du diese Verbindung selbst eingerichtet hast.": { "en": "Please confirm that you set up this connection yourself." },
   "Nur der Mietbeginn ist erforderlich. Weitere Angaben und eine Vertragsdatei können später ergänzt werden.": { "en": "Only the lease start date is required. Other details and a contract file can be added later." },
   "Mietvertrag (optional)": { "en": "Lease document (optional)" },
   "Mietzeitraum": { "en": "Rental period" },
@@ -48,9 +94,9 @@
     "de": "Betrag, Zeitraum, Umlagefähigkeit, Vertragsgrundlage und Schlüssel geprüft",
     "en": "Amount, service period, recoverability, contractual basis and allocation reviewed"
   },
-  "Übernimm die Beträge der externen Einzelabrechnung je Mietverhältnis. Zuloni berechnet keine eigene Heizkosten- oder CO₂-Verteilung.": {
-    "de": "Übernimm die Beträge der externen Einzelabrechnung je Mietverhältnis. Zuloni berechnet keine eigene Heizkosten- oder CO₂-Verteilung.",
-    "en": "Import external heating statements for each tenancy. Zuloni does not calculate its own heating or CO₂ allocation."
+  "Übernimm die Beträge der externen Einzelabrechnung je Mietverhältnis. Domus berechnet keine eigene Heizkosten- oder CO₂-Verteilung.": {
+    "de": "Übernimm die Beträge der externen Einzelabrechnung je Mietverhältnis. Domus berechnet keine eigene Heizkosten- oder CO₂-Verteilung.",
+    "en": "Import external heating statements for each tenancy. Domus does not calculate its own heating or CO₂ allocation."
   },
   "Alle erforderlichen externen Heizkostenabrechnungen sind übernommen oder es fallen keine abzurechnenden Heizkosten an.": {
     "de": "Alle erforderlichen externen Heizkostenabrechnungen sind übernommen oder es fallen keine abzurechnenden Heizkosten an.",
@@ -60,8 +106,8 @@
     "de": "Alle tatsächlich geleisteten Nebenkostenvorauszahlungen sind vollständig erfasst. Vertragswerte wurden nicht ungeprüft übernommen.",
     "en": "All actual utility advance payments have been recorded completely. Contract values were not imported without review."
   },
-  "Änderungen der Personenzahl erfassen": {
-    "de": "Änderungen der Personenzahl erfassen",
+  "Personenzahl ändern": {
+    "de": "Personenzahl ändern",
     "en": "Record changes in occupant count"
   },
   "Erfasse lückenlos die Teilzeiträume mit der jeweils dokumentierten Personenzahl.": {
@@ -87,9 +133,9 @@
     "de": "KI-Assistenten und persönliche Anbieter",
     "en": "AI assistants and personal providers"
   },
-  "Wenn du einen KI-Auftrag bestätigst, werden die dafür ausgewählten Objektdaten und Unterlagen an deinen persönlichen Anbieter OpenAI, Anthropic oder Google übermittelt. Bei der Exposé-Recherche werden notwendige Lageangaben für die Websuche verwendet. Die Verarbeitung kann außerhalb der EU erfolgen und richtet sich zusätzlich nach deinem Vertrag mit dem gewählten Anbieter. Zuloni speichert persönliche API-Schlüssel verschlüsselt und zeigt sie nicht erneut vollständig an. Zugangsschlüssel und Passwörter sind vom Datenexport ausgeschlossen.": {
-    "de": "Wenn du einen KI-Auftrag bestätigst, werden die dafür ausgewählten Objektdaten und Unterlagen an deinen persönlichen Anbieter OpenAI, Anthropic oder Google übermittelt. Bei der Exposé-Recherche werden notwendige Lageangaben für die Websuche verwendet. Die Verarbeitung kann außerhalb der EU erfolgen und richtet sich zusätzlich nach deinem Vertrag mit dem gewählten Anbieter. Zuloni speichert persönliche API-Schlüssel verschlüsselt und zeigt sie nicht erneut vollständig an. Zugangsschlüssel und Passwörter sind vom Datenexport ausgeschlossen.",
-    "en": "When you confirm an AI job, its selected property information and documents are sent to your personal OpenAI, Anthropic or Google provider. Brochure research uses necessary location information in web searches. Processing may occur outside the EU and is also governed by your agreement with that provider. Zuloni encrypts personal API keys and never displays them in full again. Keys and passwords are excluded from exports."
+  "Wenn du einen KI-Auftrag bestätigst, werden die dafür ausgewählten Objektdaten und Unterlagen an deinen persönlichen Anbieter OpenAI, Anthropic oder Google übermittelt. Bei der Exposé-Recherche werden notwendige Lageangaben für die Websuche verwendet. Die Verarbeitung kann außerhalb der EU erfolgen und richtet sich zusätzlich nach deinem Vertrag mit dem gewählten Anbieter. Domus speichert persönliche API-Schlüssel verschlüsselt und zeigt sie nicht erneut vollständig an. Zugangsschlüssel und Passwörter sind vom Datenexport ausgeschlossen.": {
+    "de": "Wenn du einen KI-Auftrag bestätigst, werden die dafür ausgewählten Objektdaten und Unterlagen an deinen persönlichen Anbieter OpenAI, Anthropic oder Google übermittelt. Bei der Exposé-Recherche werden notwendige Lageangaben für die Websuche verwendet. Die Verarbeitung kann außerhalb der EU erfolgen und richtet sich zusätzlich nach deinem Vertrag mit dem gewählten Anbieter. Domus speichert persönliche API-Schlüssel verschlüsselt und zeigt sie nicht erneut vollständig an. Zugangsschlüssel und Passwörter sind vom Datenexport ausgeschlossen.",
+    "en": "When you confirm an AI job, its selected property information and documents are sent to your personal OpenAI, Anthropic or Google provider. Brochure research uses necessary location information in web searches. Processing may occur outside the EU and is also governed by your agreement with that provider. Domus encrypts personal API keys and never displays them in full again. Keys and passwords are excluded from exports."
   },
   "Sprache und Darstellung werden für angemeldete Nutzer zusätzlich im Konto gespeichert. PDF-Erstellung und Hintergrundaufträge werden über Cloudflare verarbeitet. Bereitgestellte ZIP-Archive werden nach sieben Tagen entfernt und können erneut erstellt werden. KI-Vorschläge sind vor der Freigabe zu prüfen; simulierte Ergebnisse werden ausdrücklich gekennzeichnet.": {
     "de": "Sprache und Darstellung werden für angemeldete Nutzer zusätzlich im Konto gespeichert. PDF-Erstellung und Hintergrundaufträge werden über Cloudflare verarbeitet. Bereitgestellte ZIP-Archive werden nach sieben Tagen entfernt und können erneut erstellt werden. KI-Vorschläge sind vor der Freigabe zu prüfen; simulierte Ergebnisse werden ausdrücklich gekennzeichnet.",
@@ -116,10 +162,6 @@
   "Anschrift": { "de": "Anschrift", "en": "Address" },
   "Logo": { "de": "Logo", "en": "Logo" },
   "Logo entfernen": { "de": "Logo entfernen", "en": "Remove logo" },
-  "Logo (PNG, JPG oder WebP, bis 1 MB)": {
-    "de": "Logo (PNG, JPG oder WebP, bis 1 MB)",
-    "en": "Logo (PNG, JPG or WebP, up to 1 MB)"
-  },
   "Das Logo darf höchstens 1 MB groß sein.": {
     "de": "Das Logo darf höchstens 1 MB groß sein.",
     "en": "The logo must be no larger than 1 MB."
@@ -213,12 +255,12 @@
     "de": "Konto endgültig löschen",
     "en": "Permanently delete account"
   },
-  "Kontolöschung vorbereiten": {
-    "de": "Kontolöschung vorbereiten",
+  "Konto löschen …": {
+    "de": "Konto löschen …",
     "en": "Prepare account deletion"
   },
-  "Alle Daten endgültig löschen": {
-    "de": "Alle Daten endgültig löschen",
+  "Konto endgültig löschen": {
+    "de": "Konto endgültig löschen",
     "en": "Permanently delete all data"
   },
   "Zur Bestätigung KONTO LÖSCHEN eingeben": {
@@ -299,17 +341,9 @@
     "en": "Add a building to manage shared documents and utility statements."
   },
   "Hausunterlagen": { "de": "Hausunterlagen", "en": "Building documents" },
-  "Hauskosten und Leistungszeiträume": {
-    "de": "Hauskosten und Leistungszeiträume",
-    "en": "Building costs and service periods"
-  },
   "Vorhandene Kosten dem Haus zuordnen": {
     "de": "Vorhandene Kosten dem Haus zuordnen",
     "en": "Assign existing costs to the building"
-  },
-  "Kosten erfassen und Belege zuordnen": {
-    "de": "Kosten erfassen und Belege zuordnen",
-    "en": "Record costs and attach evidence"
   },
   "Leistungsbeginn": { "de": "Leistungsbeginn", "en": "Service period start" },
   "Leistungsende": { "de": "Leistungsende", "en": "Service period end" },
@@ -322,7 +356,6 @@
     "de": "← Zu den Wohnungen",
     "en": "← Back to apartments"
   },
-  "← Zum Haus": { "de": "← Zum Haus", "en": "← Back to building" },
   "Exposé erstellen": {
     "de": "Exposé erstellen",
     "en": "Create property brochure"
@@ -381,10 +414,6 @@
   "Nebenkostenabrechnungen": {
     "de": "Nebenkostenabrechnungen",
     "en": "Utility statements"
-  },
-  "Abrechnungen öffnen": {
-    "de": "Abrechnungen öffnen",
-    "en": "Open statements"
   },
   "Abrechnungsbeginn": {
     "de": "Abrechnungsbeginn",
@@ -464,8 +493,8 @@
     "de": "Bereits erfasste Kosten übernehmen",
     "en": "Import recorded costs"
   },
-  "Als ungeprüfte Position übernehmen": {
-    "de": "Als ungeprüfte Position übernehmen",
+  "Übernehmen": {
+    "de": "Übernehmen",
     "en": "Import for review"
   },
   "Wohnfläche im Abrechnungszeitraum (m²)": {
@@ -528,8 +557,8 @@
     "de": "Externe Heizkostenposition geprüft",
     "en": "External heating cost reviewed"
   },
-  "Heizkostenposition hinzufügen": {
-    "de": "Heizkostenposition hinzufügen",
+  "Position hinzufügen": {
+    "de": "Position hinzufügen",
     "en": "Add heating cost"
   },
   "Zahlungsdatum": { "de": "Zahlungsdatum", "en": "Payment date" },

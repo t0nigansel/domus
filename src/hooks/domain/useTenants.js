@@ -1,12 +1,16 @@
 import { useState, useEffect, useCallback } from 'react';
-import { tenantService, propertyService } from '../../db/services';
+import { tenantService } from '../../db/services';
 import { TENANT_STATUS } from '../../constants/status';
 import { generateId } from '../../utils/idGenerator';
 
-export const useTenants = (properties = []) => {
+export const useTenants = (properties = [], refreshProperties) => {
     const [tenants, setTenants] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+    const refreshPropertyView = async () => {
+        try { await refreshProperties?.(); }
+        catch (error) { setError(error); }
+    };
 
     const fetchTenants = useCallback(async () => {
         try {
@@ -40,14 +44,9 @@ export const useTenants = (properties = []) => {
             };
 
             const created = await tenantService.create(newTenant);
-            setTenants(prev => [...prev, created]);
+            setTenants(prev => [...prev.filter(item => item.id !== created.id), created]);
 
-            // Update property occupant count
-            if (property) {
-                await propertyService.update(propertyId, {
-                    occupants: (property.occupants || 0) + 1
-                });
-            }
+            await refreshPropertyView();
             return created;
         } catch (err) {
             console.error('Failed to add tenant:', err);
@@ -67,6 +66,7 @@ export const useTenants = (properties = []) => {
             }
             const updated = await tenantService.update(id, updatedFields);
             setTenants(prev => prev.map(t => t.id === id ? updated : t));
+            await refreshPropertyView();
             return updated;
         } catch (err) {
             console.error('Failed to update tenant:', err);
@@ -86,15 +86,7 @@ export const useTenants = (properties = []) => {
             });
             setTenants(prev => prev.map(t => t.id === tenantId ? updated : t));
 
-            // Update property occupant count
-            if (tenant && tenant.propertyId && tenant.status === TENANT_STATUS.ACTIVE) {
-                const property = properties.find(p => p.id === tenant.propertyId);
-                if (property) {
-                    await propertyService.update(property.id, {
-                        occupants: Math.max(0, (property.occupants || 0) - 1)
-                    });
-                }
-            }
+            await refreshPropertyView();
         } catch (err) {
             console.error('Failed to remove tenant:', err);
             throw err;
@@ -107,19 +99,10 @@ export const useTenants = (properties = []) => {
 
             if (tenant?.leaseManaged) throw new Error('Vertragsparteien bleiben im Mietverhältnis erhalten.');
 
-            // Update property occupant count before deleting
-            if (tenant && tenant.propertyId && tenant.status === TENANT_STATUS.ACTIVE) {
-                const property = properties.find(p => p.id === tenant.propertyId);
-                if (property) {
-                    await propertyService.update(property.id, {
-                        occupants: Math.max(0, (property.occupants || 0) - 1)
-                    });
-                }
-            }
-
             // Permanently delete tenant from database
             await tenantService.delete(tenantId);
             setTenants(prev => prev.filter(t => t.id !== tenantId));
+            await refreshPropertyView();
         } catch (err) {
             console.error('Failed to delete tenant:', err);
             throw err;

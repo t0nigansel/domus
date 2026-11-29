@@ -6,6 +6,8 @@ import { mcpIdentity, mcpResource, MCP_SCOPE } from './mcp-auth.js';
 import { localToday } from '../rentalOperations.js';
 import { rentalError } from '../../src/domain/rentals.js';
 import { documentParts } from './assistant-documents.js';
+import { ensureAccount } from './store.js';
+import { assertAvv } from './privacy-policy.js';
 
 const allowedReads = new Set(['/properties', '/tenants', '/rentals', '/costs', '/issues', '/documents', '/buildings']);
 
@@ -22,6 +24,8 @@ export async function mcpRequest(request, env, client, auth) {
                 'WWW-Authenticate': `Bearer error="invalid_token", resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`,
             } });
         }
+        const account = await ensureAccount(client, user);
+        await assertAvv(client, account.id);
         const get = async path => {
             // Caller-controlled URLs, methods and credentials never enter the internal reader.
             const response = await domainRequest(new Request(`${origin}/api${path}`), env, client, user, auth);

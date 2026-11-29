@@ -1,8 +1,10 @@
 import React, { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { useTranslation } from "../i18n";
 import { useAssistant, useRecordJob } from "../hooks/useAssistant";
+import { formatCurrency, formatDate } from "../utils/format";
 import { api } from "../utils/api";
+import { PageHeader } from "../components/common/PageHeader";
 import { fileService } from "../db/services/fileService";
 import {
   ALLOCATION_KEYS,
@@ -27,12 +29,10 @@ export default function UtilityStatements() {
   const [start, setStart] = useState(`${year}-01-01`),
     [end, setEnd] = useState(`${year}-12-31`),
     [selected, setSelected] = useState("");
+  const statements = (state.data || []).filter((record) => record.buildingId === id);
   return (
     <div className="page-container assistant-page">
-      <Link to={`/buildings/${id}`}>{t("← Zum Haus")}</Link>
-      <h1>
-        {t("Nebenkostenabrechnungen")} · {building.data?.name}
-      </h1>
+      <PageHeader title={`${t("Nebenkostenabrechnungen")} · ${building.data?.name || ""}`} backTo={`/buildings/${id}`} backLabel="Zum Haus" />
       {state.error && (
         <p role="alert" className="assistant-error">
           {state.error}
@@ -74,8 +74,8 @@ export default function UtilityStatements() {
           {t("Abrechnung anlegen")}
         </button>
       </form>
-      {(state.data || [])
-        .filter((record) => record.buildingId === id)
+      {state.data && !statements.length && <p className="text-muted">{t("Noch keine Abrechnungen. Lege oben die erste an.")}</p>}
+      {statements
         .map((record) => (
           <section className="assistant-card" key={record.id}>
             <button
@@ -84,7 +84,7 @@ export default function UtilityStatements() {
                 setSelected(record.id === selected ? "" : record.id)
               }
             >
-              {record.start} – {record.end} ·{" "}
+              {formatDate(record.start)} – {formatDate(record.end)} ·{" "}
               {t(record.status === "final" ? "Finalisiert" : "Entwurf")}
             </button>
             {record.id === selected && (
@@ -182,7 +182,7 @@ function StatementEditor({ record, onReload }) {
                 })
               }
             >
-              {t("Korrekturversion anlegen")}
+              {t("Korrektur anlegen")}
             </button>
           </div>
           <Results calculation={record.result} />
@@ -253,14 +253,14 @@ function StatementEditor({ record, onReload }) {
               disabled={state.busy || working || !consent}
               onClick={() => state.run(() => launch("analyze"))}
             >
-              {t("Belege mit KI auslesen")}
+              {t("Mit KI auslesen")}
             </button>
             {!!form.costCandidates?.length && (
               <details>
                 <summary>{t("Bereits erfasste Kosten übernehmen")}</summary>
                 {form.costCandidates.map((cost) => (
                   <div className="assistant-row" key={cost.id}>
-                    {cost.name} · {cost.amount} €
+                    {cost.name} · {formatCurrency(cost.amount)}
                     <button
                       className="btn-outline"
                       disabled={form.items.some(
@@ -291,7 +291,7 @@ function StatementEditor({ record, onReload }) {
                         ])
                       }
                     >
-                      {t("Als ungeprüfte Position übernehmen")}
+                      {t("Übernehmen")}
                     </button>
                   </div>
                 ))}
@@ -324,7 +324,7 @@ function StatementEditor({ record, onReload }) {
                 {unit.periods.map((period, pindex) => (
                   <div key={period.id}>
                     <p>
-                      {period.name} · {period.start} – {period.end}
+                      {period.name} · {formatDate(period.start)} – {formatDate(period.end)}
                     </p>
                     <PersonCounts
                       period={period}
@@ -443,7 +443,7 @@ function StatementEditor({ record, onReload }) {
                   rows.map((period) => (
                     <Field
                       key={period.id}
-                      label={`${period.unit} · ${period.name} · ${period.start} – ${period.end}`}
+                      label={`${period.unit} · ${period.name} · ${formatDate(period.start)} – ${formatDate(period.end)}`}
                       type="number"
                       min="0"
                       step="0.0001"
@@ -455,6 +455,7 @@ function StatementEditor({ record, onReload }) {
                       }
                     />
                   ))}
+                {!item.confirmed && !item.excluded && <p className="assistant-muted">{t("Ungeprüft")}</p>}
                 <Check
                   value={item.excluded}
                   onChange={(excluded) => update("items", index, { excluded })}
@@ -521,7 +522,7 @@ function StatementEditor({ record, onReload }) {
             <summary>{t("4. Externe Heiz- und Warmwasserkosten")}</summary>
             <p>
               {t(
-                "Übernimm die Beträge der externen Einzelabrechnung je Mietverhältnis. Zuloni berechnet keine eigene Heizkosten- oder CO₂-Verteilung.",
+                "Übernimm die Beträge der externen Einzelabrechnung je Mietverhältnis. Domus berechnet keine eigene Heizkosten- oder CO₂-Verteilung.",
               )}
             </p>
             {form.heating.map((item, index) => (
@@ -585,7 +586,7 @@ function StatementEditor({ record, onReload }) {
                 ])
               }
             >
-              {t("Heizkostenposition hinzufügen")}
+              {t("Position hinzufügen")}
             </button>
             <Check
               value={form.heatingConfirmed}
@@ -683,7 +684,15 @@ function StatementEditor({ record, onReload }) {
               </ul>
             </div>
           )}
-          <div className="assistant-actions">
+          <p className="assistant-muted">{t("Bei der Freigabe werden die PDFs erstellt.")}</p>
+          <div className="assistant-actions form-actions">
+            <button
+              className="btn-primary"
+              disabled={state.busy || working || !!calculation.issues.length}
+              onClick={() => state.run(() => launch("finalize"))}
+            >
+              {t("Abrechnungen freigeben")}
+            </button>
             <button
               className="btn-outline"
               disabled={state.busy || working}
@@ -695,13 +704,6 @@ function StatementEditor({ record, onReload }) {
               }
             >
               {t("Entwurf speichern")}
-            </button>
-            <button
-              className="btn-primary"
-              disabled={state.busy || working || !!calculation.issues.length}
-              onClick={() => state.run(() => launch("finalize"))}
-            >
-              {t("Abrechnungen freigeben und PDFs erstellen")}
             </button>
           </div>
         </>
@@ -755,7 +757,7 @@ function PersonCounts({ period, onChange }) {
             })
           }
         >
-          {t("Änderungen der Personenzahl erfassen")}
+          {t("Personenzahl ändern")}
         </button>
       </>
     );
@@ -843,7 +845,7 @@ function PeriodSelect({ rows, value, onChange }) {
         <option value="">{t("Bitte auswählen")}</option>
         {rows.map((row) => (
           <option key={row.id} value={row.id}>
-            {row.unit} · {row.name} · {row.start} – {row.end}
+            {row.unit} · {row.name} · {formatDate(row.start)} – {formatDate(row.end)}
           </option>
         ))}
       </select>
@@ -876,7 +878,7 @@ function Results({ calculation }) {
                 <td>
                   {row.unit} · {row.name}
                   <br />
-                  {row.start} – {row.end}
+                  {formatDate(row.start)} – {formatDate(row.end)}
                 </td>
                 <td>{euros(row.totalCents)}</td>
                 <td>{euros(row.advanceCents)}</td>

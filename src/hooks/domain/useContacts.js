@@ -31,7 +31,7 @@ export const useContacts = () => {
                 ...contactData
             };
             const created = await contactService.create(newContact);
-            setContacts(prev => [...prev, created]);
+            setContacts(prev => [...prev.filter(item => item.id !== created.id), created]);
             return created;
         } catch (err) {
             console.error('Failed to add contact:', err);

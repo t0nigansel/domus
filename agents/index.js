@@ -5,6 +5,9 @@ import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+export const testRunSucceeded = results => ['linter', 'unittest', 'apitest', 'e2e']
+  .every(agent => results[agent]?.success !== false);
+
 /**
  * Main entry point for the test agent system
  */
@@ -31,9 +34,7 @@ async function main() {
     console.log('\n📊 Test Summary:');
     console.log(JSON.stringify(manager.getSummary(), null, 2));
 
-    const success = results.linter?.success !== false &&
-      results.unittest?.success !== false &&
-      results.e2e?.success !== false;
+    const success = testRunSucceeded(results);
 
     process.exit(success ? 0 : 1);
   } catch (error) {
@@ -134,4 +135,4 @@ Examples:
   `);
 }
 
-main();
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) main();

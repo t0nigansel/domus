@@ -1,5 +1,5 @@
 {
-  "name": "zuloni",
+  "name": "domus",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -13,6 +13,7 @@
     "test:cloud": "npm run build:cloud && node scripts/cloud-smoke.js",
     "test:cloud:integration": "npm run build:cloud && node scripts/cloud-integration.js",
     "test:assistants:pdf": "node scripts/assistant-pdf-check.js",
+    "test:privacy": "vitest run server/tests/privacy.test.js server/tests/privacy-transfers.test.js src/__tests__/PrivacySettings.test.jsx && node scripts/privacy-check.js",
     "deploy:preview": "npm run build:cloud && wrangler deploy --env preview",
     "deploy:production": "npm run build:cloud && wrangler deploy --env production",
     "db:migrate:auth": "node --env-file-if-exists=.env scripts/cloud-auth-migrate.js",
@@ -24,6 +25,7 @@
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
+    "test:layout": "node scripts/ui-layout-check.js",
     "test:agents": "node agents/index.js",
     "test:agents:parallel": "node agents/index.js --parallel",
     "test:agents:lint": "node agents/index.js --no-unittest --no-e2e",

@@ -4,9 +4,9 @@ const options = {
     definition: {
         openapi: '3.0.0',
         info: {
-            title: 'Zuloni API',
+            title: 'Domus API',
             version: '1.0.0',
-            description: 'API for the Zuloni Property Management Application',
+            description: 'API for the Domus Property Management Application',
         },
         servers: [
             {

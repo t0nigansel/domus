@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { withAccountTransaction } from "./database.js";
+import { ensureWorkflowStarted } from './job-dispatch.js';
+import { creationIntent, withCreationReceipt } from '../creationReceipts.js';
 import { loadData } from "./store.js";
 import { recordList, getRecord, putRecord } from "./assistant-store.js";
 import {
@@ -24,6 +26,7 @@ import {
 
 const json = (value, status = 200) =>
   Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
+export const PASSWORD_CHECKS_PER_15_MIN = 5;
 const resources = [
   "settings",
   "llm-connections",
@@ -50,6 +53,10 @@ export async function assistantRequest(
   const input = ["POST", "PUT", "PATCH"].includes(method)
     ? await readJson(request)
     : {};
+  const intent = creationIntent(method, `/${new URL(request.url).pathname.split('/').filter(Boolean).slice(1).join('/')}`, request.headers.get('Idempotency-Key'), input);
+  // Deleting or exporting the whole account is reserved for the owner once teams can join an account.
+  const ownerOnly =
+    resource === "account" && ["delete", "export"].includes(id);
   const tx = (callback) =>
     withAccountTransaction(client, account.id, async () => {
       const row = (
@@ -67,7 +74,9 @@ export async function assistantRequest(
         )
       ).rows[0];
       if (!member) throw rentalError("Kein Zugriff.", 403);
-      return callback();
+      if (ownerOnly && member.role !== "owner")
+        throw rentalError("Nur die Kontoinhaberin oder der Kontoinhaber darf das.", 403);
+      return withCreationReceipt(client, account.id, user.id, intent, callback);
     });
   if (resource === "settings")
     return tx(async () => {
@@ -241,6 +250,25 @@ export async function assistantRequest(
     ["email", "password", "delete"].includes(id) &&
     method === "POST"
   ) {
+    // verifyPassword called via auth.api bypasses Better Auth's HTTP rate limiter,
+    // so a stolen session could otherwise brute-force the current password.
+    await tx(async () => {
+      const recent = (
+        await client.query(
+          "SELECT count(*)::int AS count FROM audit_log WHERE account_id=$1 AND user_id=$2 AND entity='account-password-check' AND created_at>now()-interval '15 minutes'",
+          [account.id, user.id],
+        )
+      ).rows[0].count;
+      if (recent >= PASSWORD_CHECKS_PER_15_MIN)
+        throw rentalError(
+          "Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.",
+          429,
+        );
+      await client.query(
+        "INSERT INTO audit_log(account_id,id,user_id,action,entity) VALUES($1,$2,$3,$4,$5)",
+        [account.id, randomUUID(), user.id, id, "account-password-check"],
+      );
+    });
     await auth.api.verifyPassword({
       headers: request.headers,
       body: { password: text(input.currentPassword, 128) },
@@ -315,7 +343,7 @@ export async function assistantRequest(
       return new Response(file.body, {
         headers: {
           "Content-Type": "application/zip",
-          "Content-Disposition": 'attachment; filename="zuloni-export.zip"',
+          "Content-Disposition": 'attachment; filename="domus-export.zip"',
           "Cache-Control": "no-store",
         },
       });
@@ -589,28 +617,20 @@ export async function assistantRequest(
       );
       return { id: jobId, status: "queued" };
     });
-    if (!created.exists) {
+    if (created.status === 'queued') {
       try {
-        await env.ASSISTANT_WORKFLOW.create({
-          id: created.id,
-          params: { accountId: account.id, jobId: created.id },
-        });
+        await ensureWorkflowStarted(env.ASSISTANT_WORKFLOW, { accountId: account.id, jobId: created.id });
       } catch {
-        await withAccountTransaction(client, account.id, async () => {
-          await client.query(
-            "UPDATE assistant_jobs SET status='failed',error='Die Verarbeitung konnte nicht gestartet werden.' WHERE account_id=$1 AND id=$2",
-            [account.id, created.id],
-          );
-          if (kind === "delete")
+        // The durable job is accepted even when immediate dispatch is unavailable.
+        // Return its ID for polling; recovery retries the same workflow, not a new job.
+        try {
+          await withAccountTransaction(client, account.id, async () => {
             await client.query(
-              "UPDATE domus_accounts SET deleting=false WHERE id=$1",
-              [account.id],
+              "UPDATE assistant_jobs SET error='Der Start wird erneut versucht.' WHERE account_id=$1 AND id=$2 AND status='queued'",
+              [account.id, created.id],
             );
-        });
-        throw rentalError(
-          "Die Verarbeitung konnte nicht gestartet werden. Bitte erneut versuchen.",
-          503,
-        );
+          });
+        } catch { console.error('Workflow dispatch pending'); }
       }
     }
     return json(created, 202);

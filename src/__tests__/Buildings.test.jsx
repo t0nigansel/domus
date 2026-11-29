@@ -15,7 +15,7 @@ vi.mock('../components/PropertyFiles', () => ({ default: ({ building }) => <sect
 function Back() { const navigate = useNavigate(); return <button onClick={() => navigate(-1)}>Browser zurück</button>; }
 function show(path = '/properties') {
     return render(<MemoryRouter initialEntries={[path]}><ToastProvider><Back /><Routes>
-        {['/properties', '/properties/:id', '/buildings/:id'].map(path => <Route key={path} path={path} element={<Properties />} />)}
+        {['/properties', '/properties/:id', '/buildings', '/buildings/:id'].map(path => <Route key={path} path={path} element={<Properties />} />)}
     </Routes></ToastProvider></MemoryRouter>);
 }
 const row = name => screen.getByRole('heading', { name, level: 3 }).closest('.list-row');
@@ -29,7 +29,7 @@ describe('Buildings in the apartment overview', () => {
         expect(screen.getByRole('heading', { name: 'Hausversicherung' })).toBeVisible();
         expect(screen.queryByLabelText('Leistungsbeginn')).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Zuordnung entfernen' })).not.toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: 'Zuordnung verwalten' }));
+        fireEvent.click(within(screen.getByRole('heading', { name: 'Wohnungen (1)' }).closest('section')).getByRole('button', { name: 'Bearbeiten' }));
         expect(screen.getByRole('button', { name: 'Zuordnung entfernen' })).toBeVisible();
         fireEvent.click(screen.getByRole('button', { name: 'Fertig' }));
         expect(screen.queryByRole('button', { name: 'Zuordnung entfernen' })).not.toBeInTheDocument();
@@ -40,18 +40,22 @@ describe('Buildings in the apartment overview', () => {
     });
     it('discards a house edit when cancelled', () => {
         show('/buildings/b1');
-        fireEvent.click(screen.getByRole('button', { name: 'Hausdaten bearbeiten' }));
+        fireEvent.click(within(screen.getByRole('heading', { name: 'Hausdaten' }).closest('section')).getByRole('button', { name: 'Bearbeiten' }));
         fireEvent.change(screen.getByLabelText('Hausbezeichnung'), { target: { value: 'Nicht speichern' } });
         fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Hausdaten bearbeiten' }));
+        fireEvent.click(within(screen.getByRole('heading', { name: 'Hausdaten' }).closest('section')).getByRole('button', { name: 'Bearbeiten' }));
         expect(screen.getByLabelText('Hausbezeichnung')).toHaveValue('Testhaus');
     });
-    it('opens and closes in place while retaining the overview and apartment rows', () => {
+    it('switches between apartment and house lists and opens houses in place', () => {
         show();
-        const heading = screen.getByRole('heading', { name: 'Wohnungen', level: 1 }), building = row('Testhaus'), apartment = row('EG rechts');
+        expect(row('EG rechts')).toBeVisible();
+        fireEvent.click(screen.getByRole('link', { name: 'H\u00e4user', exact: true }));
+        expect(screen.queryByRole('heading', { name: 'EG rechts' })).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Anlegen' })).toBeVisible();
+        const heading = screen.getByRole('heading', { name: 'Häuser', level: 1 }), building = row('Testhaus');
         fireEvent.click(within(building).getByRole('heading', { name: 'Testhaus' }));
-        expect(screen.getByRole('heading', { name: 'Wohnungen', level: 1 })).toBe(heading);
-        expect(row('EG rechts')).toBe(apartment);
+        expect(screen.getByRole('heading', { name: 'Häuser', level: 1 })).toBe(heading);
+
         expect(within(building).getByRole('region', { name: 'Hausdateien' })).toHaveTextContent('b1');
         expect(building.querySelector('.page-container')).toBeNull();
         expect(screen.queryByText('Wohnung nicht gefunden.')).not.toBeInTheDocument();
@@ -60,12 +64,13 @@ describe('Buildings in the apartment overview', () => {
     });
     it('supports direct house links and browser back, with only one building or apartment expanded', () => {
         show('/buildings/b1');
-        expect(within(row('Testhaus')).getByRole('button', { name: 'Hausdaten bearbeiten' })).toBeVisible();
+        expect(within(row('Testhaus')).getByRole('heading', { name: 'Hausdaten' })).toBeVisible();
         fireEvent.click(within(row('Zweites Haus')).getByRole('heading'));
         expect(within(row('Testhaus')).queryByRole('region', { name: 'Hausdateien' })).not.toBeInTheDocument();
         expect(within(row('Zweites Haus')).getByRole('region', { name: 'Hausdateien' })).toHaveTextContent('b2');
         fireEvent.click(screen.getByRole('button', { name: 'Browser zurück' }));
         expect(within(row('Testhaus')).getByRole('region', { name: 'Hausdateien' })).toHaveTextContent('b1');
+        fireEvent.click(screen.getByRole('link', { name: 'Wohnungen', exact: true }));
         fireEvent.click(within(row('EG rechts')).getByRole('heading'));
         expect(screen.queryByRole('region', { name: 'Hausdateien' })).not.toBeInTheDocument();
         expect(within(row('EG rechts')).getByRole('tab', { name: 'Wohnungsdaten' })).toBeVisible();

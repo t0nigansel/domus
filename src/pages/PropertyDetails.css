@@ -1,44 +1,4 @@
-/* Existing styles... */
 
-/* Tenant List Updates */
-.tenant-list-grid {
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-md);
-}
-
-.tenant-info-card {
-    background-color: var(--color-bg-base);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    padding: var(--spacing-md);
-}
-
-.tenant-header {
-    display: flex;
-    gap: var(--spacing-md);
-    align-items: center;
-}
-
-.tenant-meta {
-    flex: 1;
-}
-
-.tenant-meta h3 {
-    font-size: 0.95rem;
-    font-weight: 500;
-    margin-bottom: 2px;
-}
-
-.tenant-link {
-    color: var(--color-text-main);
-    text-decoration: none;
-}
-
-.tenant-link:hover {
-    color: var(--color-primary);
-    text-decoration: underline;
-}
 
 .btn-icon-danger {
     background: none;
@@ -55,22 +15,12 @@
     color: var(--color-danger);
 }
 
-/* Add Tenant Form */
-.add-tenant-form {
-    background-color: var(--color-bg-base);
-    padding: var(--spacing-md);
-    border-radius: var(--radius-md);
-    margin-bottom: var(--spacing-md);
-    border: 1px solid var(--color-primary);
-}
-
-
 /* ... keep previous styles ... */
 
 .property-details-container {
     padding: var(--spacing-lg);
-    max-width: 1200px;
-    margin: 0 auto;
+    max-width: 1400px;
+    margin: 0;
 }
 .property-details-container.property-details-inline {
     padding: 0;
@@ -117,13 +67,6 @@
     color: var(--color-text-main);
 }
 
-.status-badge-large {
-    font-size: 0.875rem;
-    font-weight: 600;
-    padding: 4px 12px;
-    border-radius: var(--radius-full);
-}
-
 .address-row {
     display: flex;
     align-items: center;
@@ -132,25 +75,6 @@
 
 .text-muted {
     color: var(--color-text-muted);
-}
-
-
-
-.action-buttons-group {
-    display: flex;
-    gap: var(--spacing-sm);
-}
-
-.details-grid {
-    display: grid;
-    grid-template-columns: 2fr 1fr;
-    gap: var(--spacing-xl);
-}
-
-@media (max-width: 800px) {
-    .details-grid {
-        grid-template-columns: 1fr;
-    }
 }
 
 .details-card {
@@ -167,94 +91,6 @@
     color: var(--color-text-main);
 }
 
-.stats-row {
-    display: flex;
-    gap: var(--spacing-xl);
-    flex-wrap: wrap;
-    /* Allow wrapping for new items */
-}
-
-.mt-4 {
-    margin-top: var(--spacing-lg);
-}
-
-.stat-item {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-md);
-    min-width: 150px;
-    /* Ensure logical spacing */
-}
-
-.stat-icon {
-    color: var(--color-primary);
-    background-color: var(--color-bg-base);
-    padding: 8px;
-    box-sizing: content-box;
-    border-radius: var(--radius-md);
-}
-
-.stat-item .label {
-    font-size: 0.875rem;
-    color: var(--color-text-muted);
-}
-
-.stat-item .value {
-    font-size: 1.25rem;
-    font-weight: 600;
-    color: var(--color-text-main);
-}
-
-.rent-display {
-    display: flex;
-    align-items: baseline;
-    gap: var(--spacing-sm);
-}
-
-.small-detail {
-    font-size: 0.875rem;
-    color: var(--color-text-muted);
-}
-
-.rent-edit-group {
-    display: flex;
-    gap: var(--spacing-sm);
-    align-items: center;
-}
-
-.input-group {
-    display: flex;
-    flex-direction: column;
-}
-
-.input-group label {
-    font-size: 0.7rem;
-    color: var(--color-text-muted);
-}
-
-/* Tenant Styles */
-.tenant-avatar {
-    width: 48px;
-    height: 48px;
-    background-color: var(--color-bg-base);
-    border-radius: var(--radius-full);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--color-text-muted);
-}
-
-.empty-tenant-state {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--spacing-md);
-    padding: var(--spacing-md);
-    text-align: center;
-}
-
-
-
 /* Document List */
 .card-header-row {
     display: flex;
@@ -267,51 +103,11 @@
     margin-bottom: 0;
 }
 
-
-
-.document-list {
-    list-style: none;
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-sm);
-}
-
-.document-item {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-sm);
-    padding: var(--spacing-sm);
-    border-radius: var(--radius-md);
-    color: var(--color-text-main);
-    font-size: 0.875rem;
-    cursor: pointer;
-}
-
-.document-item:hover {
-    background-color: var(--color-bg-surface-hover);
-    color: var(--color-primary);
-}
-
-.edit-input.title-input { font-size: 2rem; font-weight: 600; max-width: 400px; }
-
-/* Issue Card Styles */
-.issues-list-grid {
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-md);
-    margin-top: var(--spacing-md);
-}
-
 .issue-card {
     background-color: var(--color-bg-base);
     padding: var(--spacing-md);
     border-radius: var(--radius-md);
     border: 1px solid var(--color-border);
-}
-
-.issue-card.item-status-closed {
-    opacity: 0.7;
-    background-color: var(--color-bg-surface);
 }
 
 .issue-header-row {
@@ -349,14 +145,6 @@
     color: var(--color-success);
 }
 
-.mt-2 {
-    margin-top: 0.5rem;
-}
-
-.mt-3 {
-    margin-top: 0.75rem;
-}
-
 .text-warning {
     color: var(--color-warning);
 }
@@ -369,7 +157,6 @@
     .details-header { flex-direction: column; gap: 16px; }
     .title-row { flex-wrap: wrap; }
     .details-title { overflow-wrap: anywhere; }
-    .rent-display { flex-wrap: wrap; }
 }
 /* Property overview: readable facts first, details behind tabs. */
 .property-tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--color-border); margin-bottom: 24px; overflow-x: auto; }

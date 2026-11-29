@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import { useTranslation } from '../i18n';
 import { useData } from '../context/DataContext';
 import './GlobalSearch.css';
@@ -13,6 +13,11 @@ export default function GlobalSearch() {
     const { t } = useTranslation();
     const { properties, tenants, contacts, documents, issues } = useData();
     const [query, setQuery] = useState('');
+    // Mobile only: the field stays behind a magnifier button until tapped (CSS hides the button on desktop).
+    const [expanded, setExpanded] = useState(false);
+    const input = useRef(null);
+    const close = () => { setQuery(''); setExpanded(false); };
+    const expand = () => { setExpanded(true); requestAnimationFrame(() => input.current?.focus()); };
 
     const groups = useMemo(() => {
         const q = query.trim().toLowerCase();
@@ -29,16 +34,20 @@ export default function GlobalSearch() {
 
     const open = query.trim().length >= 2;
     return (
-        <div className="global-search" onKeyDown={e => { if (e.key === 'Escape') setQuery(''); }}>
+        <div className={`global-search${expanded ? ' expanded' : ''}`} onKeyDown={e => { if (e.key === 'Escape') close(); }}>
+            <button type="button" className="global-search-toggle" aria-label={t("Suchen …")} aria-expanded={expanded} onClick={expand}>
+                <Search size={20} aria-hidden="true" />
+            </button>
             <label className="global-search-field">
                 <Search size={16} aria-hidden="true" />
-                <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={t("Suchen …")} aria-label={t("Suchen …")} />
+                <input ref={input} type="search" value={query} onChange={e => setQuery(e.target.value)} onBlur={() => { if (!query.trim()) setExpanded(false); }} placeholder={t("Suchen …")} aria-label={t("Suchen …")} />
+                {expanded && <button type="button" className="global-search-close" aria-label={t("Schließen")} onMouseDown={e => e.preventDefault()} onClick={close}><X size={16} aria-hidden="true" /></button>}
             </label>
             {open && <div className="global-search-results" role="listbox">
                 {!groups.length && <p className="global-search-empty">{t("Keine Treffer.")}</p>}
                 {groups.map(([title, items]) => <section key={title}>
                     <h3>{t(title)}</h3>
-                    {items.slice(0, MAX_PER_GROUP).map(item => <Link key={item.id} to={item.to} role="option" aria-selected="false" onClick={() => setQuery('')}>
+                    {items.slice(0, MAX_PER_GROUP).map(item => <Link key={item.id} to={item.to} role="option" aria-selected="false" onClick={close}>
                         <span>{item.label}</span>{item.hint && <small>{item.hint}</small>}
                     </Link>)}
                     {items.length > MAX_PER_GROUP && <p className="global-search-empty">{t('+ {count} weitere', { count: items.length - MAX_PER_GROUP })}</p>}

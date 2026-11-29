@@ -32,20 +32,22 @@
     {
       "name": "EMAIL",
       "allowed_sender_addresses": [
-        "no-reply@zuloni.com"
+        "info@tgansel.com"
       ]
     }
   ],
   "triggers": {
     "crons": [
-      "37 3 * * *"
+      "37 3 * * *",
+      "*/5 * * * *"
     ]
   },
   "vars": {
     "DOMUS_ENV": "preview",
+    "PUBLIC_REGISTRATION": "true",
     "DOMUS_MCP_ENABLED": "true",
     "DOMUS_DOMAIN_ENABLED": "true",
-    "MAIL_FROM": "no-reply@zuloni.com",
+    "MAIL_FROM": "info@tgansel.com",
     "BETTER_AUTH_URL": "https://domus-preview.toni-gansel.workers.dev"
   },
   "r2_buckets": [
@@ -77,22 +79,24 @@
       ],
       "vars": {
         "DOMUS_ENV": "preview",
+        "PUBLIC_REGISTRATION": "true",
         "DOMUS_MCP_ENABLED": "true",
         "DOMUS_DOMAIN_ENABLED": "true",
-        "MAIL_FROM": "no-reply@zuloni.com",
+        "MAIL_FROM": "info@tgansel.com",
         "BETTER_AUTH_URL": "https://domus-preview.toni-gansel.workers.dev"
       },
       "send_email": [
         {
           "name": "EMAIL",
           "allowed_sender_addresses": [
-            "no-reply@zuloni.com"
+            "info@tgansel.com"
           ]
         }
       ],
       "triggers": {
         "crons": [
-          "37 3 * * *"
+          "37 3 * * *",
+          "*/5 * * * *"
         ]
       },
       "r2_buckets": [
@@ -124,22 +128,24 @@
       ],
       "vars": {
         "DOMUS_ENV": "production",
+        "PUBLIC_REGISTRATION": "true",
         "DOMUS_MCP_ENABLED": "true",
         "DOMUS_DOMAIN_ENABLED": "true",
-        "MAIL_FROM": "no-reply@zuloni.com",
-        "BETTER_AUTH_URL": "https://www.zuloni.com"
+        "MAIL_FROM": "info@tgansel.com",
+        "BETTER_AUTH_URL": "https://domus.tgansel.com"
       },
       "send_email": [
         {
           "name": "EMAIL",
           "allowed_sender_addresses": [
-            "no-reply@zuloni.com"
+            "info@tgansel.com"
           ]
         }
       ],
       "triggers": {
         "crons": [
-          "37 3 * * *"
+          "37 3 * * *",
+          "*/5 * * * *"
         ]
       },
       "r2_buckets": [
@@ -157,6 +163,12 @@
         }
       ],
       "routes": [
+        {
+          "pattern": "domus.tgansel.com",
+          "custom_domain": true,
+          "zone_name": "tgansel.com"
+        },
+        // Former Zuloni addresses stay bound so old links redirect (308) to domus.tgansel.com.
         {
           "pattern": "www.zuloni.com",
           "custom_domain": true,

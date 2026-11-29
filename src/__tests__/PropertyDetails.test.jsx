@@ -33,13 +33,13 @@ describe('Apartment page structure', () => {
         ];
         data.tenants = [{ id: 't1', name: 'Sandy' }, { id: 't2', name: 'Andere Wohnung' }];
         renderPage();
-        fireEvent.click(screen.getByRole('button', { name: 'Mietverhältnis verwalten' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Zur Vermietung' }));
         const panel = within(screen.getByRole('tabpanel', { name: 'Vermietung' }));
         expect(panel.getByText('Sandy')).toBeVisible();
         expect(panel.queryByText('Andere Wohnung')).not.toBeInTheDocument();
-        fireEvent.click(panel.getByRole('button', { name: 'Vertragsdaten bearbeiten' }));
+        fireEvent.click(panel.getByRole('button', { name: 'Bearbeiten' }));
         fireEvent.change(panel.getByLabelText('Kaltmiete (€ / Monat)'), { target: { value: '900' } });
-        fireEvent.click(panel.getByRole('button', { name: 'Vertragsdaten speichern' }));
+        fireEvent.submit(panel.getByLabelText('Kaltmiete (€ / Monat)').closest('form'));
         await waitFor(() => expect(workflow.save).toHaveBeenCalledWith('/leases/l1', expect.objectContaining({ coldRent: '900' }), 'PUT'));
     });
 
@@ -58,7 +58,7 @@ describe('Apartment page structure', () => {
         fireEvent.click(within(section).getByRole('button', { name: 'Bearbeiten' }));
         expect(within(section).getByLabelText('Belegungstext')).toHaveValue('Bewohner mit Nießbrauch, kein Mieter\nVater des Eigentümers');
         fireEvent.change(within(section).getByLabelText('Belegungstext'), { target: { value: 'Private Nutzung\nFamilienangehöriger' } });
-        fireEvent.click(within(section).getByRole('button', { name: 'Stammdaten speichern' }));
+        fireEvent.click(within(section).getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(data.updateProperty).toHaveBeenCalledWith('p1', expect.objectContaining({ occupancyNote: 'Private Nutzung\nFamilienangehöriger' })));
         const updates = data.updateProperty.mock.calls[0][1];
         expect(updates).not.toHaveProperty('residents');
@@ -91,7 +91,7 @@ describe('Apartment page structure', () => {
         const energy = screen.getByRole('region', { name: 'Heizung und Energie' });
         fireEvent.click(within(energy).getByRole('button', { name: 'Bearbeiten' }));
         fireEvent.change(within(energy).getByLabelText('Heizungsart'), { target: { value: 'Wärmepumpe' } });
-        fireEvent.click(within(energy).getByRole('button', { name: 'Stammdaten speichern' }));
+        fireEvent.click(within(energy).getByRole('button', { name: 'Speichern' }));
         await waitFor(() => expect(data.updateProperty).toHaveBeenCalledWith('p1', { heating: 'Wärmepumpe', energyRating: '', energyDemand: null }));
         expect(within(energy).queryByRole('textbox')).not.toBeInTheDocument();
     });

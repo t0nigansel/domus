@@ -18,12 +18,11 @@ export const DataProvider = ({ children }) => {
         addProperty, updateProperty, refreshProperties
     } = useProperties();
 
-    // Tenants need access to properties for "Unknown Property" fallback and occupant counting
-    // Note: If properties are not loaded yet, tenants hook might get empty array initially, which is fine.
+    // Tenant mutations update related occupants server-side; refresh their shared view afterwards.
     const {
         tenants, loading: tenantsLoading, error: tenantsError,
         addTenant, updateTenant, removeTenant, deleteTenant, refreshTenants
-    } = useTenants(properties);
+    } = useTenants(properties, refreshProperties);
 
     const {
         issues, loading: issuesLoading, error: issuesError,

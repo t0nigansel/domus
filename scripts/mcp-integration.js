@@ -12,13 +12,20 @@ export async function mcpIntegration({ base, call, post, a, b, property, check }
     assert.ok(discovery.authorization_endpoint && discovery.registration_endpoint);
     check((await fetch(resource, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status, 401, 'MCP rejects anonymous calls');
     check((await fetch(resource, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: a.cookie }, body: '{}' })).status, 401, 'browser session is not an MCP token');
-    const registration = await post('/api/auth/oauth2/register', { client_name: 'Isolated MCP client', redirect_uris: ['https://assistant.example/callback'], token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], scope: 'domus:read offline_access' });
+    const localRedirect = 'http://127.0.0.1:7411/callback';
+    const remoteRedirect = 'https://assistant.example/callback';
+    const registrationInput = { token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], scope: 'domus:read offline_access' };
+    const registration = await post('/api/auth/oauth2/register', { ...registrationInput, client_name: 'Isolated MCP client', redirect_uris: [localRedirect] });
     check(registration.status, 201, 'MCP dynamic client registration');
     const client = await registration.json();
+    const remoteRegistration = await post('/api/auth/oauth2/register', { ...registrationInput, client_name: 'Unknown remote MCP client', redirect_uris: [remoteRedirect] });
+    check(remoteRegistration.status, 201, 'unverified remote MCP client registration');
+    const remoteClient = await remoteRegistration.json();
     const form = body => fetch(discovery.token_endpoint, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body) });
-    async function authorize(cookie) {
+    async function authorize(cookie, registeredClient = client, redirectUri = localRedirect) {
+        const unverified = redirectUri === remoteRedirect;
         const verifier = randomBytes(32).toString('base64url');
-        const params = new URLSearchParams({ client_id: client.client_id, redirect_uri: 'https://assistant.example/callback', response_type: 'code', scope: 'domus:read offline_access', resource,
+        const params = new URLSearchParams({ client_id: registeredClient.client_id, redirect_uri: redirectUri, response_type: 'code', scope: 'domus:read offline_access', resource,
             code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256', state: 'test-state' });
         const redirect = await fetch(`${discovery.authorization_endpoint}?${params}`, { headers: { Cookie: cookie, Accept: 'text/html' }, redirect: 'manual' });
         check([200, 302].includes(redirect.status), true, 'MCP authorization asks for consent');
@@ -28,21 +35,34 @@ export async function mcpIntegration({ base, call, post, a, b, property, check }
         const oauth_query = consentUrl.search.slice(1);
         const info = await call(`/api/mcp/consent?oauth_query=${encodeURIComponent(oauth_query)}`, { cookie });
         check(info.status, 200, 'signed consent query validated');
-        check((await info.json()).redirectHost, 'assistant.example', 'consent identifies callback host');
+        const consent = await info.json();
+        check(consent.redirectHost, new URL(redirectUri).host, 'consent identifies callback host');
+        check(consent.trust, unverified ? 'unverified' : 'local', 'consent identifies redirect trust');
+        check(consent.scopes.includes('offline_access'), !unverified, 'only local client is offered persistent access');
         const altered = await call(`/api/mcp/consent?oauth_query=${encodeURIComponent(oauth_query + '&scope=domus:write')}`, { cookie });
         check(altered.status, 400, 'tampered consent query rejected');
-        const accepted = await post('/api/auth/oauth2/consent', { accept: true, oauth_query }, cookie);
+        if (unverified) {
+            check((await post('/api/auth/oauth2/consent', { accept: true, oauth_query }, cookie)).status, 400, 'unverified client requires explicit acknowledgement');
+        }
+        const accepted = await post('/api/auth/oauth2/consent', { accept: true, oauth_query, ...(unverified ? { acknowledge_unverified: true } : {}) }, cookie);
         check(accepted.status, 200, 'MCP consent accepted');
         const callback = new URL((await accepted.json()).url);
         const code = callback.searchParams.get('code');
         assert.ok(code);
-        const exchanged = await form({ client_id: client.client_id, grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: 'https://assistant.example/callback', resource });
+        const exchanged = await form({ client_id: registeredClient.client_id, grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: redirectUri, resource });
         check(exchanged.status, 200, 'PKCE token exchange');
         const tokens = await exchanged.json();
-        assert.ok(tokens.access_token && tokens.refresh_token);
-        check((await form({ client_id: client.client_id, grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: 'https://assistant.example/callback', resource })).status, 400, 'MCP authorization code cannot be reused');
+        assert.ok(tokens.access_token);
+        check(Boolean(tokens.refresh_token), !unverified, 'unverified client never receives refresh token');
+        check((tokens.scope || '').split(' ').includes('offline_access'), !unverified, 'token scopes match persistent-access policy');
+        check((await form({ client_id: registeredClient.client_id, grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: redirectUri, resource })).status, 400, 'MCP authorization code cannot be reused');
         return tokens;
     }
+    const remoteTokens = await authorize(a.cookie, remoteClient, remoteRedirect);
+    const remoteConnections = await (await call('/api/mcp/connections', { cookie: a.cookie })).json();
+    check(remoteConnections.connections.length, 1, 'unverified connection shown after explicit acknowledgement');
+    check((await call(`/api/mcp/connections/${remoteConnections.connections[0].id}`, { method: 'DELETE', cookie: a.cookie })).status, 200, 'unverified connection revoked');
+    check((await rpc(remoteTokens.access_token, 'tools/list')).response.status, 401, 'unverified access stops after revocation');
     const tokensA = await authorize(a.cookie), tokensB = await authorize(b.cookie);
     async function rpc(token, method, params = {}) {
         const response = await fetch(resource, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
@@ -82,19 +102,21 @@ export async function mcpIntegration({ base, call, post, a, b, property, check }
         const page = await browser.newPage({ extraHTTPHeaders: { 'CF-Connecting-IP': '192.0.2.79' } });
         await page.route('https://assistant.example/callback**', route => route.fulfill({ contentType: 'text/html', body: '<p>Connected test client</p>' }));
         const verifier = randomBytes(32).toString('base64url');
-        const query = new URLSearchParams({ client_id: client.client_id, redirect_uri: 'https://assistant.example/callback', response_type: 'code', scope: 'domus:read offline_access', resource, prompt: 'consent',
+        const query = new URLSearchParams({ client_id: remoteClient.client_id, redirect_uri: remoteRedirect, response_type: 'code', scope: 'domus:read offline_access', resource, prompt: 'consent',
             code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256' });
         await page.goto(`${discovery.authorization_endpoint}?${query}`);
         await page.getByLabel('E-Mail-Adresse', { exact: true }).fill('a@example.invalid');
         await page.getByLabel('Passwort', { exact: true }).fill('isolated-test-password');
         await page.getByRole('button', { name: 'Anmelden', exact: true }).click();
-        await page.getByRole('heading', { name: 'Assistent mit Zuloni verbinden' }).waitFor();
-        await page.getByText('Isolated MCP client', { exact: true }).waitFor();
+        await page.getByRole('heading', { name: 'Assistent mit Domus verbinden' }).waitFor();
+        await page.getByText(/Unknown remote MCP client/).waitFor();
         await mkdir('test-results/cloud', { recursive: true });
         await page.screenshot({ path: 'test-results/cloud/mcp-consent-desktop.png', fullPage: true });
         await page.setViewportSize({ width: 390, height: 844 });
         await page.screenshot({ path: 'test-results/cloud/mcp-consent-mobile.png', fullPage: true });
         check(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth), true, 'mobile MCP consent fits viewport');
+        check(await page.getByRole('button', { name: 'Lesezugriff erlauben' }).isDisabled(), true, 'unverified consent button stays disabled before acknowledgement');
+        await page.getByRole('checkbox', { name: /Ich habe diese Verbindung selbst eingerichtet/ }).check();
         await page.getByRole('button', { name: 'Lesezugriff erlauben' }).click();
         await page.waitForURL('https://assistant.example/callback**');
         await page.goto(`${base}/settings`);

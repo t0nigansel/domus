@@ -1,4 +1,6 @@
-# Umstellung auf Zuloni
+# Umstellung auf Zuloni (rückgängig gemacht)
+
+> **29. November 2026: Rückbenennung auf Domus.** Sichtbare Marke, Logo-Labels, Texte, E-Mail-Betreffs und Exportnamen lauten wieder Domus. Kanonische Adresse ist https://domus.tgansel.com (MCP: https://domus.tgansel.com/mcp). www.zuloni.com, zuloni.com und domus.toni-gansel.workers.dev leiten per 308 dorthin weiter. Der Rest dieses Dokuments beschreibt den damaligen Stand.
 
 ## Plan: Anwendung
 

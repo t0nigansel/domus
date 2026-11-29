@@ -37,7 +37,10 @@ try {
     } finally { await pool.end(); }
     await admin.query(await readFile(new URL('../server/cloud/migrations/001_domain.sql', import.meta.url), 'utf8'));
     await admin.query(await readFile(new URL('../server/cloud/migrations/002_assistants.sql', import.meta.url), 'utf8'));
+    await admin.query(await readFile(new URL('../server/cloud/migrations/003_creation_receipts.sql', import.meta.url), 'utf8'));
+    await admin.query(await readFile(new URL('../server/cloud/migrations/004_privacy.sql', import.meta.url), 'utf8'));
     await admin.query('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO domus_runtime');
+    await admin.query('REVOKE UPDATE, DELETE ON privacy_acceptances FROM domus_runtime');
     const runtimeUrl = `postgres://domus_runtime:domus-runtime-isolated-test@127.0.0.1:${port}/postgres`;
     pdfTestService=await startPdfTestService();
     await mkdir('.wrangler', { recursive: true });
@@ -56,9 +59,9 @@ try {
         experimental: { disableExperimentalWarning: true, disableDevRegistry: true },
     });
     const base = `http://127.0.0.1:${worker.port}`;
-    async function call(path, { method = 'GET', body, cookie, form, origin = base } = {}) {
+    async function call(path, { method = 'GET', body, cookie, form, origin = base, key } = {}) {
         const response = await fetch(base + path, {
-            method, redirect: 'manual', headers: { 'CF-Connecting-IP': body?.email === 'a@example.invalid' ? '192.0.2.1' : '192.0.2.2', ...(cookie ? { Cookie: cookie } : {}), ...(method === 'GET' ? {} : { Origin: origin }), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+            method, redirect: 'manual', headers: { 'CF-Connecting-IP': body?.email === 'a@example.invalid' ? '192.0.2.1' : '192.0.2.2', ...(cookie ? { Cookie: cookie } : {}), ...(method === 'GET' ? {} : { Origin: origin }), ...(body ? { 'Content-Type': 'application/json' } : {}), ...(key ? { 'Idempotency-Key': key } : {}) },
             ...(body ? { body: JSON.stringify(body) } : {}), ...(form ? { body: form } : {}),
         });
         return response;
@@ -87,6 +90,27 @@ try {
         sessions.push({ cookie, ...session });
     }
     const [a, b] = sessions;
+    const receiptBody = { name: 'Retry-safe cost', amount: 42 };
+    const repeatCreate = (body = receiptBody, cookie = a.cookie, key = 'integration-create-001', path = '/api/costs') => call(path, { method: 'POST', body, cookie, key });
+    const repeated = await Promise.all([repeatCreate(), repeatCreate()]);
+    check(repeated.map(response => response.status), [201, 201], 'concurrent keyed creates');
+    const originalReceipt = await repeated[0].json();
+    check(await repeated[1].json(), originalReceipt, 'concurrent replay returns original response');
+    check((await repeatCreate({ ...receiptBody, amount: 43 })).status, 409, 'key rejects changed payload');
+    check((await repeatCreate({ name: 'Cross-path reuse' }, a.cookie, 'integration-create-001', '/api/contacts')).status, 409, 'key rejects a different resource');
+    const otherAccountReceipt = await (await repeatCreate(receiptBody, b.cookie)).json();
+    check(otherAccountReceipt.id === originalReceipt.id, false, 'same key isolated by account');
+    check((await repeatCreate({ name: 'Invalid', amount: -1 }, a.cookie, 'integration-failed-key')).status, 400, 'failed create rolls back receipt');
+    const recoveredReceipt = await (await repeatCreate(receiptBody, a.cookie, 'integration-failed-key')).json();
+    assert.ok(recoveredReceipt.id); checks++;
+    const buildingIntent = { name: 'Replay-safe house', address: 'Test street 1' };
+    const buildingFirst = await repeatCreate(buildingIntent, a.cookie, 'integration-building-1', '/api/buildings');
+    check(buildingFirst.status, 201, 'assistant record keyed create');
+    check(await (await repeatCreate(buildingIntent, a.cookie, 'integration-building-1', '/api/buildings')).json(), await buildingFirst.json(), 'assistant record replay');
+    for (const [id, cookie] of [[originalReceipt.id, a.cookie], [recoveredReceipt.id, a.cookie], [otherAccountReceipt.id, b.cookie]]) {
+        check((await call(`/api/costs/${id}`, { method: 'DELETE', cookie })).status, 200, 'remove receipt fixture');
+    }
+    check((await repeatCreate()).status, 409, 'deleted receipt cannot recreate record');
     const importBuffer = Buffer.from('historical-format-import-fixture');
     const importHash = createHash('sha256').update(importBuffer).digest('hex');
     await mkdir('.wrangler/import-fixture-files', { recursive: true });
@@ -195,8 +219,8 @@ try {
         await page.setViewportSize({ width: 390, height: 844 });
         check(await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= globalThis.innerWidth), true, 'mobile privacy layout');
         await page.setViewportSize({ width: 1280, height: 900 });
-        await page.goto(base);
-        await page.getByRole('heading', { name: 'Bei Zuloni anmelden' }).waitFor();
+        await page.goto(`${base}/?auth=login`);
+        await page.getByRole('heading', { name: 'Bei Domus anmelden' }).waitFor();
         await mkdir('test-results/cloud', { recursive: true });
         await page.screenshot({ path: 'test-results/cloud/login-desktop.png', fullPage: true });
         await page.setViewportSize({ width: 390, height: 844 });
@@ -256,7 +280,7 @@ try {
         await page.getByLabel('Language', { exact: true }).selectOption('de');
         await page.keyboard.press('Escape');
         await page.screenshot({ path: 'test-results/cloud/empty-properties.png', fullPage: true });
-        await page.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
+        await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
         await page.getByPlaceholder('z. B. Wohnung 4, Haus am Park').fill('Browser-created flat');
         await page.getByPlaceholder('Adresse oder Lage').fill('Synthetic location');
         await accountTrigger.click();
@@ -267,13 +291,13 @@ try {
         await page.getByLabel('Language', { exact: true }).selectOption('de');
         await page.keyboard.press('Escape');
         await page.locator('form select').nth(1).selectOption('Renovated');
-        await page.getByRole('button', { name: 'Wohnung speichern', exact: true }).click();
+        await page.getByRole('button', { name: 'Speichern', exact: true }).click();
         await page.getByRole('heading', { name: 'Browser-created flat', exact: true }).waitFor();
         await page.reload();
         await page.getByRole('heading', { name: 'Browser-created flat', exact: true }).waitFor();
         check(await page.locator('main .list-row-title h3').filter({hasText:'Browser-created flat'}).count(), 1, 'UI creation persists');
         await page.getByRole('link', { name: 'Dokumente', exact: true }).click();
-        await page.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
+        await page.getByRole('button', { name: 'Hochladen', exact: true }).click();
         await page.getByLabel('Dateien hochladen (bis 20 MB je Datei)').setInputFiles({ name: 'browser.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\nBrowser test\n%%EOF') });
         await page.getByRole('heading', { name: 'browser.pdf', exact: true }).waitFor();
         const download = page.waitForEvent('download');
@@ -282,7 +306,7 @@ try {
         const pages = [
             ['Übersicht', 'Übersicht', 'Dashboard', 'Dashboard'],
             ['Wohnungen', 'Wohnungen', 'Properties', 'Properties'],
-            ['Anliegen', 'Anliegen und Anfragen', 'Issues', 'Issues & Requests'],
+            ['Anliegen', 'Anliegen', 'Issues', 'Issues'],
             ['Dokumente', 'Dokumente', 'Documents', 'Documents'],
             ['Kosten', 'Kosten', 'Costs', 'Costs'],
             ['Kontakte', 'Kontakte', 'Contacts', 'Contacts'],
@@ -311,10 +335,12 @@ try {
                     const button = await page.locator('.page-header > .btn-primary').boundingBox();
                     assert.ok(button, `${names[offset]} has an add button`);
                     reference ??= button;
-                    for (const dimension of ['x', 'y', 'width', 'height']) {
+                    for (const dimension of ['y', 'height']) {
                         check(Math.abs(button[dimension] - reference[dimension]) <= 1, true,
                             `${names[offset]} add button ${dimension} stays aligned at ${width}px (${language})`);
                     }
+                    check(Math.abs(button.x + button.width - reference.x - reference.width) <= 1, true,
+                        `${names[offset]} add button stays right-aligned at ${width}px (${language})`);
                     check(await page.evaluate(() => document.documentElement.scrollWidth <= document.defaultView.innerWidth), true,
                         `${names[offset]} fits viewport at ${width}px (${language})`);
                 }
@@ -346,7 +372,7 @@ try {
             check(await page.getByRole('group', { name: 'Filter', exact: true }).getByRole('button', { name: language === 'de' ? /^Mieter/ : /^Tenant/ }).getAttribute('aria-pressed'), 'true', 'tenant filter selected');
         }
         await page.getByRole('navigation').first().getByRole('link', { name: 'Costs', exact: true }).click();
-        await page.getByRole('button', { name: 'Add', exact: true }).click();
+        await page.getByRole('button', { name: 'Create', exact: true }).click();
         const costForm = page.locator('main form').first();
         await costForm.locator('input[type="text"]').first().fill('Recurring insurance');
         await costForm.locator('input[type="number"]').fill('24.50');
@@ -354,7 +380,7 @@ try {
         check(await page.getByLabel('Recurrence', { exact: true }).inputValue(), 'none', 'new UI cost defaults to one-off');
         await page.getByLabel('Recurrence', { exact: true }).selectOption('monthly');
         const costCreated = page.waitForResponse(response => new URL(response.url()).pathname === '/api/costs' && response.request().method() === 'POST');
-        await page.getByRole('button', { name: 'Save Cost', exact: true }).click();
+        await page.getByRole('button', { name: 'Save', exact: true }).click();
         const createdCostResponse = await costCreated;
         check(createdCostResponse.status(), 201, 'UI cost creation succeeds');
         check((await createdCostResponse.json()).name, 'Recurring insurance', 'UI cost name saved');
@@ -368,10 +394,10 @@ try {
         await page.reload();
         await costRow.getByRole('heading', { name: 'Recurring insurance', exact: true }).click();
         check(await page.getByLabel('Recurrence', { exact: true }).inputValue(), 'monthly', 'monthly cost survives reload');
-        check(await costRow.locator('input[name="amount"]').inputValue(), '24.5', 'amount remains per occurrence');
+        check(await costRow.getByRole('spinbutton', { name: 'Amount (€)', exact: true }).inputValue(), '24.5', 'amount remains per occurrence');
         await page.getByLabel('Recurrence', { exact: true }).selectOption('yearly');
-        await page.getByRole('button', { name: 'Save Changes', exact: true }).click();
-        await page.getByRole('button', { name: 'Save Changes', exact: true }).waitFor({ state: 'detached' });
+        await page.getByRole('button', { name: 'Save', exact: true }).click();
+        await page.getByRole('button', { name: 'Save', exact: true }).waitFor({ state: 'detached' });
         check((await costRow.locator('.list-badge.strong').textContent()).trim().endsWith('/ year'), true, 'yearly amount shown in shared list');
         await accountTrigger.click();
         await page.getByLabel('Language', { exact: true }).selectOption('de');
@@ -381,7 +407,7 @@ try {
         await page.setViewportSize({ width: 390, height: 900 });
         await page.screenshot({ path: 'test-results/cloud/recurring-cost-mobile.png', fullPage: true, animations: 'disabled' });
         await page.getByLabel('Wiederholung', { exact: true }).selectOption('none');
-        await page.getByRole('button', { name: 'Änderungen speichern', exact: true }).click();
+        await page.getByRole('button', { name: 'Speichern', exact: true }).click();
         await page.reload();
         await costRow.getByRole('heading', { name: 'Recurring insurance', exact: true }).click();
         check(await page.getByLabel('Wiederholung', { exact: true }).inputValue(), 'none', 'recurrence can be removed permanently');
@@ -392,10 +418,10 @@ try {
         await page.getByRole('contentinfo').getByRole('link', { name: 'Privacy policy', exact: true }).click();
         await page.getByRole('heading', { name: 'Privacy policy', exact: true }).waitFor();
         check(await page.getByRole('heading', { name: '5. Cookies and browser storage', exact: true }).count(), 1, 'English privacy policy');
-        await page.getByRole('link', { name: '← Back to Zuloni', exact: true }).click();
+        await page.getByRole('link', { name: '← Back to Domus', exact: true }).click();
         await page.getByRole('heading', { name: 'Dashboard', exact: true }).waitFor();
         await page.getByRole('navigation').first().getByRole('link', { name: 'Documents', exact: true }).click();
-        await page.getByRole('button', { name: 'Add', exact: true }).click();
+        await page.getByRole('button', { name: 'Upload', exact: true }).click();
         await page.getByLabel('Upload files (up to 20 MB each)').setInputFiles({ name: 'invalid.pdf', mimeType: 'application/pdf', buffer: Buffer.from('invalid-file-content') });
         await page.getByRole('alert').filter({ hasText: 'The file content does not match its type.' }).waitFor();
         checks++;
@@ -411,7 +437,11 @@ try {
         }
         await accountTrigger.click();
         await page.getByRole('button', { name: 'Abmelden', exact: true }).click();
-        await page.getByRole('heading', { name: 'Bei Zuloni anmelden' }).waitFor();
+        await page.locator('.sidebar').waitFor({ state: 'detached' });
+        await page.goto(base);
+        await page.getByRole('link', { name: 'Registrieren', exact: true }).waitFor();
+        await page.getByRole('link', { name: 'Anmelden', exact: true }).click();
+        await page.getByRole('heading', { name: 'Bei Domus anmelden' }).waitFor();
         await page.getByRole('button', { name: 'Passwort vergessen?' }).click();
         await page.getByRole('heading', { name: 'Passwort zurücksetzen' }).waitFor();
         check(errors, [], 'browser runtime errors');
@@ -429,6 +459,9 @@ try {
     for(const table of ['domus_accounts','properties','tenants','documents','document_files','assistant_records','assistant_jobs','llm_connections','user_settings'])check((await admin.query(`SELECT count(*)::int AS count FROM ${table} WHERE ${table==='domus_accounts'?'id':'account_id'}=$1`,[a.account.id])).rows[0].count,0,`deletion clears ${table}`);
     check((await (await call(`/__test/files?prefix=${encodeURIComponent(a.account.id+'/')}`)).json()).objects,[],'deletion clears private R2 files and archives');
     console.log(`Cloud integration passed: ${checks} checks against isolated PostgreSQL, actual Workers runtime, local R2 and browser login/logout.`);
+} catch (error) {
+    console.error(`Cloud integration failed after ${checks} checks:`, error);
+    throw error;
 } finally {
     if (worker) await worker.stop();
     if(pdfTestService)await pdfTestService.close();

@@ -1,6 +1,6 @@
-# Contributing to Zuloni
+# Contributing to Domus
 
-Thank you for your interest in contributing to Zuloni! This guide will help you understand our development workflow and CI/CD pipeline.
+Thank you for your interest in contributing to Domus! This guide will help you understand our development workflow and CI/CD pipeline.
 
 ## Development Workflow
 
