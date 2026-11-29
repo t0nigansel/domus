@@ -4,8 +4,9 @@ export function canonicalRedirect(request, env) {
     const canonical = new URL(env.BETTER_AUTH_URL);
     if (canonical.origin !== 'https://domus.tgansel.com') return null;
     const incoming = new URL(request.url);
-    // Former public addresses (Zuloni brand, workers.dev) keep working as permanent redirects.
-    const aliases = ['www.zuloni.com', 'zuloni.com', 'domus.toni-gansel.workers.dev'];
+    // The former workers.dev address keeps working as a permanent redirect. zuloni.com is no
+    // longer an alias: since 2026-11-29 it belongs to another project (Worker "zuloni").
+    const aliases = ['domus.toni-gansel.workers.dev'];
     if (!aliases.includes(incoming.hostname) && !(incoming.hostname === canonical.hostname && incoming.protocol !== 'https:')) return null;
     const destination = new URL(canonical.origin);
     destination.pathname = incoming.pathname;

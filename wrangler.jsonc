@@ -167,18 +167,9 @@
           "pattern": "domus.tgansel.com",
           "custom_domain": true,
           "zone_name": "tgansel.com"
-        },
-        // Former Zuloni addresses stay bound so old links redirect (308) to domus.tgansel.com.
-        {
-          "pattern": "www.zuloni.com",
-          "custom_domain": true,
-          "zone_name": "zuloni.com"
-        },
-        {
-          "pattern": "zuloni.com",
-          "custom_domain": true,
-          "zone_name": "zuloni.com"
         }
+        // www.zuloni.com and zuloni.com belong to the Worker "zuloni" (D:\workspace\zuloni,
+        // the e-invoice checker) since 2026-11-29. Do not bind them here again.
       ]
     }
   }

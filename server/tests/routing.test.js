@@ -6,10 +6,13 @@ import { authOptions } from '../cloud/auth.js';
 const production = { DOMUS_ENV: 'production', BETTER_AUTH_URL: 'https://domus.tgansel.com' };
 
 describe('Domus canonical domain', () => {
-    it.each(['www.zuloni.com', 'zuloni.com', 'domus.toni-gansel.workers.dev'])('redirects %s while preserving deep links and query values', hostname => {
+    it.each(['domus.toni-gansel.workers.dev'])('redirects %s while preserving deep links and query values', hostname => {
         const response = canonicalRedirect(new Request(`https://${hostname}/properties/example?tab=rental&new=1`), production);
         expect(response.status).toBe(308);
         expect(response.headers.get('Location')).toBe('https://domus.tgansel.com/properties/example?tab=rental&new=1');
+    });
+    it.each(['www.zuloni.com', 'zuloni.com'])('no longer redirects %s, which belongs to another project', hostname => {
+        expect(canonicalRedirect(new Request(`https://${hostname}/`), production)).toBeNull();
     });
     it('preserves OAuth links and POST method semantics through a permanent 308', () => {
         const response = canonicalRedirect(new Request('https://domus.toni-gansel.workers.dev/api/auth/verify-email?token=test&callbackURL=%2Fsettings', { method: 'POST', body: 'fixture' }), production);
@@ -21,7 +24,7 @@ describe('Domus canonical domain', () => {
         const response = canonicalRedirect(new Request(`https://domus.toni-gansel.workers.dev/api/auth/reset-password/test?callbackURL=${encodeURIComponent(oldCallback)}`), production);
         expect(new URL(response.headers.get('Location')).searchParams.get('callbackURL')).toBe('https://domus.tgansel.com/?auth=reset');
         const unrelated = 'https://attacker.example/path';
-        const untouched = canonicalRedirect(new Request(`https://zuloni.com/api/auth/verify-email?token=test&callbackURL=${encodeURIComponent(unrelated)}`), production);
+        const untouched = canonicalRedirect(new Request(`https://domus.toni-gansel.workers.dev/api/auth/verify-email?token=test&callbackURL=${encodeURIComponent(unrelated)}`), production);
         expect(new URL(untouched.headers.get('Location')).searchParams.get('callbackURL')).toBe(unrelated);
     });
     it('upgrades canonical HTTP, does not loop and leaves preview/custom untrusted hosts unchanged', () => {
@@ -29,13 +32,13 @@ describe('Domus canonical domain', () => {
         for (const url of ['https://domus.tgansel.com/', 'https://domus-preview.toni-gansel.workers.dev/', 'https://domus.tgansel.com.attacker.example/']) {
             expect(canonicalRedirect(new Request(url), production)).toBeNull();
         }
-        expect(canonicalRedirect(new Request('https://zuloni.com/'), { ...production, DOMUS_ENV: 'preview' })).toBeNull();
-        expect(canonicalRedirect(new Request('https://zuloni.com/'), { ...production, BETTER_AUTH_URL: 'https://untrusted.example/' })).toBeNull();
+        expect(canonicalRedirect(new Request('https://domus.toni-gansel.workers.dev/'), { ...production, DOMUS_ENV: 'preview' })).toBeNull();
+        expect(canonicalRedirect(new Request('https://domus.toni-gansel.workers.dev/'), { ...production, BETTER_AUTH_URL: 'https://untrusted.example/' })).toBeNull();
     });
     it('ignores spoofed Host and forwarded host headers when selecting the target', () => {
-        const response = canonicalRedirect(new Request('https://zuloni.com/settings', { headers: { Host: 'attacker.example', 'X-Forwarded-Host': 'attacker.example' } }), production);
+        const response = canonicalRedirect(new Request('https://domus.toni-gansel.workers.dev/settings', { headers: { Host: 'attacker.example', 'X-Forwarded-Host': 'attacker.example' } }), production);
         expect(response.headers.get('Location')).toBe('https://domus.tgansel.com/settings');
-        const doubleSlash = canonicalRedirect(new Request('https://zuloni.com//attacker.example/path?next=https://attacker.example'), production);
+        const doubleSlash = canonicalRedirect(new Request('https://domus.toni-gansel.workers.dev//attacker.example/path?next=https://attacker.example'), production);
         expect(new URL(doubleSlash.headers.get('Location')).origin).toBe('https://domus.tgansel.com');
     });
 });
