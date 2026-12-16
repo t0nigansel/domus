@@ -1,7 +1,5 @@
 import { withAccountTransaction, withDatabase } from './database.js';
 
-export const JOB_RECOVERY_CRON = '*/5 * * * *';
-
 // Workflow IDs are unique. A lost create response must not start another AI run.
 // https://developers.cloudflare.com/workflows/build/workers-api/
 export async function ensureWorkflowStarted(binding, params) {

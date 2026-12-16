@@ -9,7 +9,7 @@ import { mcpRequest } from './mcp.js';
 import { mcpEnabled, mcpAccountRequest, removeUnusedOAuthClients } from './mcp-auth.js';
 import { canonicalRedirect, isAssetRequest, withPageSecurityHeaders } from './routing.js';
 import { turnstileEnabled } from './turnstile.js';
-import { JOB_RECOVERY_CRON, recoverQueuedJobs } from './job-dispatch.js';
+import { recoverQueuedJobs } from './job-dispatch.js';
 
 const app = createCloudApp(env);
 export { AssistantWorkflow } from './assistant-workflow.js';
@@ -84,7 +84,7 @@ export default {
     async scheduled(_event, bindings, context) {
         if (bindings.DOMUS_DOMAIN_ENABLED !== 'true') return;
         context.waitUntil(recoverQueuedJobs(bindings));
-        if (_event.cron === JOB_RECOVERY_CRON) return;
+        if (_event.cron !== '37 3 * * *') return;
         context.waitUntil(removeOrphanedFiles(bindings));
         context.waitUntil(resumeDeletions(bindings));
         if (mcpEnabled(bindings)) context.waitUntil(withDatabase(bindings, removeUnusedOAuthClients));
